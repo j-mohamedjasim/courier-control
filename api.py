@@ -236,7 +236,46 @@ def checkIfEmailExist():
             c.close()
         if con:
             con.close()
+
+@app.route("/reset-password", methods=["POST"])
+def reset_password():
+    data = request.get_json(silent=True)
+    if not data:
+        return jsonify({"error": "No data sent to server."}), 400
+
+    email = (data.get("email") or "").strip()
+    password = (data.get("password") or "").strip()
+
+    if not email or not password:
+        return jsonify({"error": "Email or Password is empty."}), 400
+
+    con = None
+    c = None
+
+    count = 0
+
+    try:
+        con = get_db()
+        c = con.cursor()
+        c.execute("UPDATE customer_plan SET password = %s WHERE email = %s",(password, email),)
+        count += c.rowcount
         
+        con.commit()
+
+    except Exception as e:
+        if con:
+            con.rollback()
+        print("RESET PASSWORD ERROR", str(e))
+        return jsonify({"error", str(e)}), 500
+    finally:
+        if c:
+            c.close()
+        if con:
+            con.close()
+
+    if count == 0:
+        return jsonify({"success": False, "error": "No matching payment record found with provided credentials."}), 404
+    return jsonify({"success": True}), 200
         
 
 if __name__ == "__main__":
