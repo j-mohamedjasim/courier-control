@@ -257,7 +257,7 @@ def reset_password():
     try:
         con = get_db()
         c = con.cursor()
-        c.execute("UPDATE customer_plan SET password = %s WHERE email = %s",(password, email),)
+        c.execute("UPDATE customer_plan SET password = %s AND account_status = %s WHERE email = %s",(password, "Active", email),)
         count += c.rowcount
         
         con.commit()
@@ -276,7 +276,84 @@ def reset_password():
     if count == 0:
         return jsonify({"success": False, "error": "No matching payment record found with provided credentials."}), 404
     return jsonify({"success": True}), 200
-        
+
+#account-info:
+
+@app.route("/lock-account", methods=["POST"])
+def account_lock():
+    data = request.get_json()
+    if not data:
+        return jsonify({"error", "No data received from user"}), 400
+
+    email = (data.get("email") or "").lower().strip()
+
+    if not email:
+        print("NO EMAIL RECEIVED FROM USER")
+        return jsonify({"error", "Email not received from user"}), 400
+
+    con = None
+    c = None
+
+    try:
+        con = get_db()
+        c = con.cursor()
+        c.execute("UPDATE customer_plan SET account_status = %s WHERE email = %s",("Locked", email),)
+
+        con.commit()
+        return jsonify({"success": True}), 200
+    except Exception as e:
+        if con:
+            con.rollback()
+        print("ACCOUNT DID NOT LOCK")
+        return jsonify({"error", str(e)}), 500
+    finally:
+        if c:
+            c.close()
+        if con:
+            con.close()
+
+@app.route("/login", methods=["POST"])
+def login():
+    data = request.get_json()
+    if not data:
+        return jsonify({"error", "No Data From User"}), 400
+    email = (data.get("email") or "").lower().strip()
+    password = (data.get("password") or "").strip()
+
+    con = None
+    c = None
+
+    try:
+        con = get_db()
+        c = con.cursor()
+        c.execute("SELECT email, username, password, account_status, company, name, job_title, subscription_type FROM customer_plan WHERE (email OR username) = %s AND password = %s",(email, email, password),)
+
+        row = c.fetchone()
+
+        emails = row[1]
+        username = row[2]
+        company = row[3]
+        name = row[4]
+        job_title = row[5]
+        subscription = row[6]
+
+        if row[3] == "Active":
+            return jsonify({"success": True, "email": emails, "username": username, "company": company, "name": name, "job_title": job_title, "subscription": subscription}), 200
+        elif row[3] == "Locked":
+            return jsonify({"success": False}), 200
+        else:
+            return jsonify({"success": False}), 404
+    except Exception as e:
+        if con:
+            con.rollback()
+        print("LOGIN NOT SUCCESSFULL")
+        return jsonify({"error", str(e)}), 500
+    finally:
+        if c:
+            c.close()
+        if con:
+            con.close()
+    
 
 if __name__ == "__main__":
     app.run(port=5000, debug=True)
