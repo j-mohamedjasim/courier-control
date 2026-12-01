@@ -27,7 +27,7 @@ def get_prices():
         messagebox.showerror("Error", str(e))
         return
     
-#get_prices()
+get_prices()
 
 def checkIfPaid():
     global payment_success
