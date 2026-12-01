@@ -10,3 +10,5 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
 
     root.title("Main Window")
     root.geometry("900x900")
+
+    
