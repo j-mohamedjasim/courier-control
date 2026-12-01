@@ -40,7 +40,7 @@ def show_login_screen():
         login_id = loginId.get().lower().strip()
         password = passwordEntry.get().strip()
 
-        if not all(login_id, password):
+        if not login_id or not password:
             if not login_id:
                 messagebox.showerror("Error", "Please enter your login.")
                 loginId.focus_set()
@@ -53,7 +53,7 @@ def show_login_screen():
         response = requests.post(
             "https://courier-control.onrender.com/login",
             json={
-                "login": login_id,
+                "email": login_id,
                 "password": password,
             },
             timeout=60,
@@ -105,7 +105,7 @@ def show_login_screen():
 
     loginButton = ct.CTkButton(root, text='LogIn', command= loginChecks)
     loginButton.pack(pady=20)
-    loginButton.bind("<Button-1>", lambda event: main_screen_link(show_login_screen, event))
+    loginButton.bind("<Button-1>", lambda event: loginChecks)
 
     forgotPassword = ct.CTkLabel(root, text='Forgot Password?', cursor='hand2')
     forgotPassword.pack(pady=(20,0), padx=(20,5))

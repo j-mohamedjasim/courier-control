@@ -326,7 +326,7 @@ def login():
     try:
         con = get_db()
         c = con.cursor()
-        c.execute("SELECT email, username, password, account_status, company, name, job_title, subscription_type FROM customer_plan WHERE (email OR username) = %s AND password = %s",(email, email, password),)
+        c.execute("SELECT email, username, password, account_status, company, name, job_title, subscription_type FROM customer_plan WHERE (LOWER(email) = %s OR LOWER(username) = %s) AND password = %s",(email, email, password),)
 
         row = c.fetchone()
 
