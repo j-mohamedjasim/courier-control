@@ -22,10 +22,10 @@ def forget_password_link(goBack, event=None):
         widget.destroy()
     forget_password(root, goBack)
 
-def main_screen_link(goBack, event=None):
+def main_screen_link(goBack, event=None, email=None, username=None, company=None, name=None, job_title=None, subscription=None):
     for widget in root.winfo_children():
         widget.destroy()
-    main_screen(root, goBack, email=None, username=None, company=None, name=None, job_title=None, subscription=None)
+    main_screen(root, goBack, email=email, username=username, company=company, name=name, job_title=job_title, subscription=subscription)
 
 root = ct.CTk()
 
@@ -80,7 +80,7 @@ def show_login_screen():
         data = response.json()
 
         if data.get("success") is True:
-            email = data.get("email")
+            emails = data.get("email")
             username = data.get("username")
             company = data.get("company")
             name = data.get("name")
@@ -88,7 +88,7 @@ def show_login_screen():
             subscription = data.get("subscription")
 
             passwordError = 0
-            root.after(0, lambda: main_screen_link(show_login_screen, event=None, email=email, username=username, company=company, name=name, job_title=job_title, subscription=subscription))
+            root.after(0, lambda: main_screen_link(show_login_screen, event=None, email=emails, username=username, company=company, name=name, job_title=job_title, subscription=subscription))
         elif data.get("success") is False:
             messagebox.showerror("Account Locked", "The account is locked please go to forgot password to reset.")
             return
