@@ -1,2 +1,7 @@
 # OS
 .DS_Store
+**/__pycache__/
+*.py[cod]
+files/account_setup.cpython-311.pyc
+files/forget_password.cpython-311.pyc
+files/mainScreen.cpython-311.pyc
