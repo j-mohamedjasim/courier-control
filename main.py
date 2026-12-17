@@ -8,7 +8,7 @@ from files.account_setup import SetupAccountWindow
 from files.forgetPassword import forget_password
 from files.mainScreen import main_screen
 
-ct.set_appearance_mode("System")
+ct.set_appearance_mode("System")  # Modes: "System" (default), "Dark", "Light"
 ct.set_default_color_theme("dark-blue")
 
 def setupAccount(goBack, event=None):
@@ -33,7 +33,7 @@ def show_login_screen():
     for widget in root.winfo_children():
         widget.destroy()
 
-    def loginChecks():
+    def loginChecks(event=None):
 
         passwordError = 0
 
@@ -102,10 +102,11 @@ def show_login_screen():
 
     passwordEntry = ct.CTkEntry(root, width=200, placeholder_text="Password", show="*")
     passwordEntry.pack(pady=5)
+    passwordEntry.bind('<Return>', loginChecks)
 
     loginButton = ct.CTkButton(root, text='LogIn', command= loginChecks)
     loginButton.pack(pady=20)
-    loginButton.bind("<Button-1>", lambda event: loginChecks)
+    
 
     forgotPassword = ct.CTkLabel(root, text='Forgot Password?', cursor='hand2')
     forgotPassword.pack(pady=(20,0), padx=(20,5))
@@ -115,6 +116,7 @@ def show_login_screen():
     create_account.pack(pady=(5,5), padx=(20,5))
     create_account.bind("<Button-1>", lambda event: setupAccount(show_login_screen, event))
 
-show_login_screen()
+#show_login_screen()
+main_screen(root, "goBack", email="j@jasim.com", username="jasim", company="FedEx", name="Jasim", job_title="Manager", subscription="One Time")
 
 root.mainloop()
