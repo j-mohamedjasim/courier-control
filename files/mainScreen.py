@@ -1,11 +1,15 @@
 import customtkinter as ct
 from tkinter import messagebox, filedialog
+from tkinter import ttk
 import requests
 import threading
 from PIL import Image, ImageTk
 import os
 import sys
 import re
+from datetime import datetime
+from contextlib import ExitStack
+import json
 
 documents = ['Payslip', 'Driving License', 'Birth Certificate', 'Proof Of Address']
 
@@ -31,27 +35,6 @@ def allow_date_chars(P):
     if len(P) > 10:
         return False
     return all(ch.isdigit() or ch == "-" for ch in P)
-
-selected_docs = {}
-
-def get_docs(doc_type: str, entry, event=None):
-    file_path = filedialog.askopenfilename(
-        title=f"Select {doc_type}",
-        filetypes=[
-            ("Documenta & Imanges", "*.pdf *.png *.jpg *.jpeg"),
-            ("PDF files", "*.pdf"),
-            ("Images", "*.png *.jpg *.jpeg"),
-            ("All files", "*.*"),
-        ],
-    )
-
-    if not file_path:
-        return
-
-    selected_docs[doc_type] = file_path
-
-    entry.delete(0,'end')
-    entry.insert(0,f"{file_path.split('/')[-1]}")
     
 
 def format_date(event=None, date_entry=None):
@@ -73,6 +56,17 @@ def format_date(event=None, date_entry=None):
         date_entry.insert(0, formatted)
         date_entry.icursor("end")
 
+def messagebox_error(field):
+    ret = messagebox.showerror('Error', f'{field} field cannot be left empty or should be in correct format.\n\nIf any issues, please contact app owner at j.mohamedjasim@outlook.com')
+    return ret
+
+def is_valid_date(date_str: str, fmt: str = "%Y-%m-%d") -> bool:
+    try:
+        datetime.strptime(date_str.strip(), fmt)
+        return True
+    except ValueError:
+        return False
+
 def main_screen(root, goBack, email=None, username=None, company=None, name=None, job_title=None, subscription=None):
 
     for widget in root.winfo_children():
@@ -91,6 +85,292 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
     def add_driver(event=None):
         for widget in frame2.winfo_children():
             widget.destroy()
+
+        selected_docs = {}
+        PLACEHOLDER = "Select a Document"
+
+        def get_docs(slot_key: str, doc_type: str, entry, event=None):
+            if not doc_type or doc_type == PLACEHOLDER:
+                return
+            
+            file_path = filedialog.askopenfilename(
+                title=f"Select {doc_type}",
+                filetypes=[
+                    ("Documents & Images", "*.pdf *.png *.jpg *.jpeg"),
+                    ("PDF files", "*.pdf"),
+                    ("Images", "*.png *.jpg *.jpeg"),
+                    ("All files", "*.*"),
+                ],
+            )
+
+            if not file_path:
+                return
+
+            selected_docs[slot_key] = file_path
+
+            entry.delete(0,'end')
+            entry.insert(0, os.path.basename(file_path))
+
+        def collect_docs_for_upload():
+            payload = []
+
+            for slot_key, var, entry in doc_rows:
+                doc_type = var.get()
+                file_path = selected_docs.get(slot_key)
+                if doc_type and doc_type != PLACEHOLDER and file_path:
+                    payload.append((doc_type, file_path))
+            return payload
+
+        def submit_form_func():
+            company = companyList.get()#default value as 'Select Company'
+            if company == 'Select Company':
+                messagebox_error('Company')
+                companyList.focus_set()
+                return
+            first_name = fName.get().strip().title()
+            if first_name == '':
+                messagebox_error('First Name')
+                fName.focus_set()
+                return
+            last_name = lName.get().strip().title()
+            if last_name == '':
+                messagebox_error('Last Name')
+                lName.focus_set()
+            work_address = workAddress.get().strip()#default value as 'Select Work Address'
+            if work_address == 'Select Work Address':
+                messagebox_error('Work Address')
+                workAddress.focus_set()
+            address_1 = address1.get().strip().title()
+            address_2 = address2.get().strip().title()
+            if not address_1 and not address_2:
+                messagebox_error('Address')
+                if not address_1:
+                    address1.focus_set()
+                elif not address_2:
+                    address2.focus_set()
+                return
+            contact_no = contact.get().strip()
+            if len(contact_no) > 11 or len(contact_no) < 11:
+                messagebox.showerror('Error', 'Please select valid contact number')
+                contact.focus_set()
+                return
+            city_address = city.get().strip().title()
+            if not city_address:
+                messagebox_error('City')
+                city.focus_set()
+                return
+            postcode_address = postcode.get().strip().upper()
+            if not postcode_address:
+                messagebox_error('Postcode')
+                postcode.focus_set()
+                return
+            email_address = email.get().strip().lower()
+            if not email_address:
+                messagebox_error('Email')
+                email.focus_set()
+                return
+            dbs_check = dbsChecks.get()#default value as 'DBS Checks'
+            if dbs_check == 'DBS Checks':
+                messagebox_error('Select DBS Check')
+                dbsChecks.focus_set()
+                return
+            driving_licence = licence_no.get().strip().upper()
+            if not driving_licence and len(driving_licence) != 11:
+                messagebox.showerror('Error', 'Please enter valid driving licence')
+                licence_no.focus_set()
+                return
+            licence_expire_date = expire_date.get().strip()
+            date_check = is_valid_date(licence_expire_date)
+            if not licence_expire_date:
+                messagebox_error('Licence Expire Date')
+                expire_date.focus_set()
+                return
+            if not date_check:
+                messagebox.showerror('Error', 'Please enter date in correct format YYYY-MM-DD.')
+                return
+            date_of_birth = dob.get().strip()
+            if not date_of_birth:
+                messagebox.showerror('Error', 'Please enter date in correct format YYYY-MM-DD.')
+                dob.focus_set()
+                return
+            dob_check = is_valid_date(date_of_birth)
+            if not dob_check:
+                messagebox.showerror('Error', 'Please enter date in correct format YYYY-MM-DD.')
+                return
+            payment_type = payment.get()#default value as 'Payment Type'
+            if payment_type == 'Payment Type':
+                messagebox_error('Payment type')
+                payment.focus_set()
+                return
+            stop_price = stop_rate.get()#default value as 'Stop Rate Type' if stop rate is selected from payment_type
+            standard_price = standard_rate.get().strip()#rate if standard is selected from stop_price
+            variable_stop_from = variable_rate_from.get().strip()#stop number from if variable is selected from stop_price
+            variable_price_from = variable_rate_price.get().strip()#price number from if variable is selected from stop_price
+            variable_stop_to = after_variable.get().strip()#stop number to if variable is selected from stop_price
+            variable_price_to = after_variable_price.get().strip()#price number to if variable is selected from stop_price
+            day_price = other_rate.get().strip()#price number if Day Rate is selected from payment_type
+            if payment_type == 'Stop Rate':
+                if stop_price == 'Stop Rate Type':
+                    messagebox_error('Stop Rate')
+                    stop_rate.focus_set()
+                    return
+                elif stop_price == 'Standard':
+                    if not standard_price:
+                        messagebox_error('The standard price')
+                        standard_rate.focus_set()
+                        return
+                elif stop_price == 'Variable':
+                    if not variable_stop_from or not variable_price_from or not variable_stop_to or not variable_price_to:
+                        messagebox_error('Stop number and stop price')
+                        if not variable_stop_from:
+                            variable_rate_from.focus_set()
+                            return
+                        elif not variable_price_from:
+                            variable_rate_price.focus_set()
+                            return
+                        elif not variable_stop_to:
+                            after_variable.focus_set()
+                            return
+                        else:
+                            after_variable_price.focus_set()
+                            return
+                        
+            elif payment_type == 'Day Rate':
+                if not day_price:
+                    messagebox_error('Day rate')
+                    return
+
+            bank = bank_name.get().strip().title()
+            if not bank:
+                messagebox_error('Bank Name')
+                bank_name.focus_set()
+                return
+            name = full_name.get().strip().title()
+            if not name:
+                full_name.focus_set()
+                return
+            account = account_no.get().strip()
+            if not account:
+                account_no.focus_set()
+                return
+            bank_sort_code = sort_code.get().strip()
+            if not bank_sort_code:
+                sort_code.focus_set()
+                return
+            ref = reference.get().strip()
+            bonus = auto_bonus_var.get()#check box. below will appear if intvar is 1
+            bonus_after_stop = after_stop_var.get()#check box. below will appear if intvar is 1
+            stop_no = no_stop.get().strip()#valid if above is 1
+            bonus_price = bonus_amount.get().strip()#valid if bonus checkbox is 1
+            if bonus == 1:
+                if not bonus_price:
+                    messagebox_error('Bonus price')
+                    bonus_amount.focus_set()
+                    return
+                if bonus_after_stop == 1:
+                    if not stop_no:
+                        messagebox_error('Bonus Stop')
+                        no_stop.focus_set()
+                        return
+            completed_education = education_level.get().strip()
+            university = college.get().strip()
+            date_graduated = graduation_date.get().strip()
+            full_name_1 = full_name1.get().strip().title()
+            if not full_name_1:
+                messagebox_error('1st Emergency Contact Name')
+                full_name1.focus_set()
+                return
+            full_address_1 = full_address1.get().strip().title()
+            if not full_address_1:
+                messagebox_error('1st Emergency Contact Address')
+                full_address1.focus_set()
+                return
+            contact_1 = phone1.get().strip()
+            if not contact_1 or len(contact_1) != 11:
+                messagebox_error('1st Emergency Contact number')
+                phone1.focus_set()
+                return
+            relation_1 = relationship1.get().strip().title()
+            if not relation_1:
+                messagebox_error('1st Emergency Contact Relationship')
+                relationship1.focus_set()
+                return
+            full_name_2 = full_name2.get().strip().title()
+            full_address_2 = full_address2.get().strip().title()
+            contact_2 = phone2.get().strip()
+            relation_2 = relationship2.get().strip().title()
+
+            tree_data = []
+
+            for item_id in treeview.get_children():
+                values = treeview.item(item_id, 'values')
+                tree_data.append({
+                    "deduction_type": values[0],
+                    "amount": values[1]
+                })
+
+            data = {
+                "company": company,
+                "first_name": first_name,
+                "last_name": last_name,
+                "work_address": work_address,
+                "address_1": address_1,
+                "address_2": address_2,
+                "contact_no": contact_no,
+                "city_address": city_address,
+                "postcode_address": postcode_address,
+                "email_address": email_address,
+                "dbs_check": dbs_check,
+                "driving_licence": driving_licence,
+                "licence_expire_date": licence_expire_date,
+                "date_of_birth": date_of_birth,
+                "payment_type": payment_type,
+                "stop_price": stop_price,
+                "standard_price": standard_price,
+                "variable_stop_from": variable_stop_from,
+                "variable_price_from": variable_price_from,
+                "variable_stop_to": variable_stop_to,
+                "variable_price_to": variable_price_to,
+                "day_price": day_price,
+                "bank": bank,
+                "name": name,
+                "account": account,
+                "bank_sort_code": bank_sort_code,
+                "ref": ref,
+                "bonus": str(bonus),
+                "bonus_after_stop": bonus_after_stop,
+                "stop_no": stop_no,
+                "bonus_price": bonus_price,
+                "completed_education": completed_education,
+                "university": university,
+                "date_graduated": date_graduated,
+                "full_name_1": full_name_1,
+                "full_address_1": full_address_1,
+                "contact_1": contact_1,
+                "relation_1": relation_1,
+                "full_name_2": full_name_2,
+                "full_address_2": full_address_2,
+                "contact_2": contact_2,
+                "relation_2": relation_2,
+                "tree_data": json.dumps(tree_data)
+            }
+
+            with ExitStack() as stack:
+                files = []
+
+                for slot_key, file_path in selected_docs.items():
+                    file = stack.enter_context(open(file_path, "rb"))
+
+                    files.append((slot_key, (os.path.basename(file_path), file)))
+
+                response = requests.post(
+                    "https://courier-control.onrender.com/add_driver",
+                    data = data,
+                    files = files,
+                    timeout=60
+                )
+
+                response.raise_for_status()
 
         frame_for_personal = ct.CTkScrollableFrame(frame2, label_text='Personal Details')
         frame_for_personal.pack(side='top', padx=5, pady=5, expand=True, fill='both')
@@ -162,6 +442,10 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
                 other_rate.grid_remove()
             else:
                 stop_rate.grid_remove()
+                variable_rate_from.grid_remove()
+                variable_rate_price.grid_remove()
+                after_variable.grid_remove()
+                after_variable_price.grid_remove()
                 other_rate.grid()
         
         def payment_detail_def(selected_value=None):#apply logic to get the payment details
@@ -321,14 +605,6 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
         graduation_date.configure(validate="key", validatecommand=(graduation_date.register(allow_date_chars), "%P"))
         graduation_date.bind("<KeyRelease>", lambda event, entry=graduation_date: format_date(event, entry))
 
-        docs_var = ct.StringVar(value='Select a Doc to Upload')
-        docs = ct.CTkComboBox(education, values=sorted(['Payslip', 'Driving Licence', 'Birth Certificate', 'Proof of Address']), state='readonly', variable=docs_var, width=180)
-        docs.grid(row=2, column=0, padx=(10,0), pady=(10,0), sticky='w')
-
-        docs_entry = ct.CTkEntry(education, placeholder_text='Choose file', width=300)
-        docs_entry.grid(row=2, column=1, padx=(10,0), pady=(10,0), sticky='w')
-        docs_entry.bind('<Button-1>', lambda e: get_docs(e, docs_entry))
-
         emergency = ct.CTkScrollableFrame(frame2, label_text='Emergency Contact')
         emergency.pack(side='top', padx=5, pady=5, expand=True, fill='both')
         emergency._scrollbar.grid_remove()
@@ -375,7 +651,6 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
 
         docs_1 = ct.CTkEntry(docs_to_upload, placeholder_text='Select Doc From Folder', width=300)
         docs_1.grid(row=0, column=1, padx=(10,0), pady=(10,0), sticky='w')
-        docs_1.bind('<Button-1>', lambda e: get_docs(e, docs_1))
 
         doc_2_var = ct.StringVar(value='Select a Document')
         doc_2 = ct.CTkComboBox(docs_to_upload, values=documents, width=300, variable=doc_2_var, state='readonly')
@@ -383,7 +658,6 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
 
         docs_2 = ct.CTkEntry(docs_to_upload, placeholder_text='Select Doc From Folder', width=300)
         docs_2.grid(row=1, column=1, padx=(10,0), pady=(10,0), sticky='w')
-        docs_2.bind('<Button-1>', lambda e: get_docs(e, docs_2))
 
         doc_3_var = ct.StringVar(value='Select a Document')
         doc_3 = ct.CTkComboBox(docs_to_upload, values=documents, width=300, variable=doc_3_var, state='readonly')
@@ -391,7 +665,6 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
 
         docs_3 = ct.CTkEntry(docs_to_upload, placeholder_text='Select Doc From Folder', width=300)
         docs_3.grid(row=2, column=1, padx=(10,0), pady=(10,0), sticky='w')
-        docs_3.bind('<Button-1>', lambda e: get_docs(e, docs_3))
 
         doc_4_var = ct.StringVar(value='Select a Document')
         doc_4 = ct.CTkComboBox(docs_to_upload, values=documents, width=300, variable=doc_4_var, state='readonly')
@@ -399,7 +672,95 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
 
         docs_4 = ct.CTkEntry(docs_to_upload, placeholder_text='Select Doc From Folder', width=300)
         docs_4.grid(row=3, column=1, padx=(10,0), pady=(10,0), sticky='w')
-        docs_4.bind('<Button-1>', lambda e: get_docs(e, docs_4))
+
+        doc_rows = [
+            ("doc_1", doc_1_var, docs_1),
+            ("doc_2", doc_2_var, docs_2),
+            ("doc_3", doc_3_var, docs_3),
+            ("doc_4", doc_4_var, docs_4),
+        ]
+
+        for slot_key, var, entry in doc_rows:
+            entry.bind("<Button-1>", lambda e, k=slot_key, v=var, ent=entry: get_docs(k, v.get(), ent, e))
+
+        deduction = ct.CTkScrollableFrame(frame2, label_text='Deductions Reoccurance', height=500)
+        deduction.pack(side='top', padx=5, pady=5, expand=True, fill='both')
+        deduction._scrollbar.grid_remove()
+
+        treeview_frame = ct.CTkFrame(deduction)
+        treeview_frame.pack(side='top', pady=(10,0), expand=True, fill='y')
+
+        style = ttk.Style()
+        style.theme_use("default")
+        style.configure(
+            "Treeview",
+            background="#2b2b2b",
+            foreground="white",
+            fieldbackground="#2b2b2b",
+            borderwidth=0,
+            rowheight=28,
+        )
+        style.configure(
+            "Treeview.Heading",
+            background="#1f1f1f",
+            foreground="white",
+            relief="flat",
+        )
+        style.map("Treeview.Heading", background=[("active", "#333333")])
+
+        columns= ('deduction', 'cost')
+
+        treeview = ttk.Treeview(treeview_frame, columns=columns, show='headings')
+        treeview.pack(fill='both', expand=True)
+
+        treeview.heading("deduction", text="Deduction")
+        treeview.heading("cost", text="Cost")
+
+        frame_action = ct.CTkFrame(deduction)
+        frame_action.pack(side='top', expand=True, fill='y')
+
+        def delete_row():
+            selection_item = treeview.selection()
+
+            if not selection_item:
+                messagebox.showerror('Error', 'No item is selected.', icon='error')
+                return
+
+            treeview.delete(selection_item)
+
+        def add_row():
+            deductionList = deduction_list.get()
+            price = deduction_price.get()
+
+            if deductionList == 'Select Reoccurance Value' or not price:
+                messagebox.showerror('Error', 'Please select reoccurance value or price')
+            
+            treeview.insert("", "end", values=(deductionList, price))
+
+        delete = ct.CTkButton(frame_action, text='Delete', command=delete_row)
+        delete.pack(side='left', padx=(10,0), pady=(10,0))
+
+        frame_values = ct.CTkFrame(deduction)
+        frame_values.pack(side='top', expand=True, fill='y')
+
+        deduction_values = ['Van', 'PCN', 'Fuel', 'Insurance', 'Damage', 'Repair', 'Late Return', 'Tolls', 'Damaged Parcel Claims', 'Device Lost / Damaged Uniform', 'Admin / Accounting / Platform', 'Cash Advance / Loans']
+
+        deduction_var = ct.StringVar(value='Select Reoccurance Value')
+        deduction_list = ct.CTkComboBox(frame_values, values=deduction_values, variable=deduction_var, width=300, state='readonly')
+        deduction_list.grid(row=0, column=0, padx=(10,0), pady=(10,0), sticky='w')
+
+        deduction_price = ct.CTkEntry(frame_values, placeholder_text='Enter Amount')
+        deduction_price.grid(row=0, column=1, padx=(10,0), pady=(10,0), sticky='w')
+        deduction_price.configure(validate="key", validatecommand=(deduction_price.register(allow_decimal), "%P"))
+
+        add_button = ct.CTkButton(frame_values, text='Add', command=add_row)
+        add_button.grid(row=0, column=2, padx=(10,0), pady=(10,0), sticky='w')
+
+        information = ct.CTkLabel(frame_values, text="Only use this option if the payment needs to be reoccured everytime when you pay the wages.", text_color='green', font=("Helvatica", 16, "italic"))
+        information.grid(row=1, column=0, columnspan=3, padx=(10,0), pady=(10,0))
+
+        submit_form = ct.CTkButton(deduction, text='Submit Form', command=submit_form_func)
+        submit_form.pack(side='right', padx=130, pady=50)
 
 
     img_path = resource_path('pics/dashboard.PNG')
