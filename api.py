@@ -3,6 +3,9 @@ import stripe
 from flask import Flask, request, jsonify
 import psycopg2
 from datetime import datetime, timedelta, timezone
+from psycopg2.extras import Json
+from werkzeug.utils import secure_filename
+import json
 
 def todayDate():
     today = datetime.today()
@@ -353,7 +356,389 @@ def login():
             c.close()
         if con:
             con.close()
-    
+
+#to add new driver to the database
+@app.route("/add_driver", methods=["POST"])
+def add_driver():
+    try:
+        #driver personal information
+        company = request.form.get("company")
+        first_name = request.form.get("first_name")
+        last_name = request.form.get("last_name")
+        work_address = request.form.get("work_address")
+        address_1 = request.form.get("address_1")
+        address_2 = request.form.get("address_2")
+        contact_no = request.form.get("contact_no")
+        city_address = request.form.get("city_address")
+        postcode_address = request.form.get("postcode_address")
+        email_address = request.form.get("email_address")
+
+        #driver documnent information
+        dbs_check = request.form.get("dbs_check")
+        driving_license = request.form.get("driving_licence")
+        license_expire_date = request.form.get("licence_expire_date")
+        date_of_birth = request.form.get("date_of_birth")
+
+        #payment information
+        payment_type = request.form.get("payment_type")
+        stop_price = request.form.get("stop_price")
+        standard_price = request.form.get("standard_price")
+
+        variable_stop_from = request.form.get("variable_stop_from")
+        variable_price_from = request.form.get("variable_price_from")
+        variable_stop_to = request.form.get("variable_stop_to")
+        variable_price_to = request.form.get("variable_price_to")
+
+        day_price = request.form.get("day_price")
+
+        #bank information
+        bank = request.form.get("bank")
+        name = request.form.get("name")
+        account = request.form.get("account")
+        bank_sort_code = request.form.get("bank_sort_code")
+        ref = request.form.get("ref")
+
+        #bonus information
+        bonus = request.form.get("bonus")
+        bonus_after_stop = request.form.get("bonus_after_stop")
+        stop_no = request.form.get("stop_no")
+        bonus_price = request.form.get("bonus_price")
+
+        #education information
+        completed_education = request.form.get("completed_education")
+        university = request.form.get("university")
+        date_graduated = request.form.get("date_graduated")
+
+        #emergency contact information 1
+        full_name_1 = request.form.get("full_name_1")
+        full_address_1 = request.form.get("full_address_1")
+        contact_1 = request.form.get("contact_1")
+        relation_1 = request.form.get("relation_1")
+
+        #emergency contact information 2
+        full_name_2 = request.form.get("full_name_2")
+        full_address_2 = request.form.get("full_address_2")
+        contact_2 = request.form.get("contact_2")
+        relation_2 = request.form.get("relation_2")
+
+        #deduction information
+        tree_data = json.loads(request.form.get("tree_data", "[]"))
+
+        #csp company name
+        csp = request.form.get("csp")
+
+        #documents
+        uploaded_files = request.files
+
+        c = None
+        con = None
+
+        try:
+            con = get_db()
+            c = con.cursor()
+            c.execute("""INSERT INTO driver_list (company, first_name, last_name, work_address, address_1, address_2, contact_no, city, postcode, email, dbs_check, driving_license, license_expire_date, date_of_birth, payment_type, stop_price, standard_price, variable_stop_from, variable_price_from, variable_stop_to, variable_price_to, day_price, bank_name, name, account_no, sort_code, ref, bonus, bonus_after_stop, stop_no, bonus_price, education, university, date_graduated, e_full_name_1, e_full_address_1, e_contact_1, e_relation_1, e_full_name_2, e_full_address_2, e_contact_2, e_relation_2, deduction, status, datetime, changes_datetime, csp_company) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'Active', NOW(), NOW(), %s)""",(company, first_name, last_name, work_address, address_1, address_2, contact_no, city_address, postcode_address, email_address, dbs_check, driving_license, license_expire_date, date_of_birth, payment_type, stop_price, standard_price, variable_stop_from, variable_price_from, variable_stop_to, variable_price_to, day_price, bank, name, account, bank_sort_code, ref, bonus, bonus_after_stop, stop_no, bonus_price, completed_education, university, date_graduated, full_name_1, full_address_1, contact_1, relation_1, full_name_2, full_address_2, contact_2, relation_2, Json(tree_data), csp),)
+
+            driver_id = c.fetchone()[0]
+
+            file_data = {}
+
+            for i in range(1, 5):
+                slot_key = f"file_{i}"
+
+                file = uploaded_files.get(slot_key)
+
+                document_type = request.form.get(f"doc_{i}_type")
+                if file and file.filename:
+                    file_data[f"file_{i}"] = document_type
+                    file_data[f"file_{i}_doc"] = psycopg2.Binary(file.read())
+                else:
+                    file_data[f"file_{i}"] = None
+                    file_data[f"file_{i}_doc"] = None
+
+            i = 1
+
+            for slot_key, file in uploaded_files.items():
+                if not file or not file.filename:
+                    continue
+
+                if i > 4:
+                    break
+
+                file_data[f"file_{i}"] = slot_key
+                file_data[f"file_{i}_doc"] = psycopg2.Binary(file.read())
+
+                i += 1
+
+            c.execute("""UPDATE driver_list SET file_1 = %s, file_1_doc = %s, file_2 = %s, file_2_doc = %s, file_3 = %s, file_3_doc = %s, file_4 = %s, file_4_doc = %s WHERE id = %s""",(file_data["file_1"], file_data["file_1_doc"], file_data["file_2"], file_data["file_2_doc"], file_data["file_3"], file_data["file_3_doc"], file_data["file_4"], file_data["file_4_doc"], driver_id),)
+
+            con.commit()
+            return jsonify({"status": "success", "message": "Driver information processed successfully"}), 200
+        except Exception as e:
+            if con:
+                con.rollback()
+            app.logger.exception("Database error while processing driver submission")
+            return jsonify({"status": "error", "message": str(e)}), 500
+        finally:
+            if c:
+                c.close()
+            if con:
+                con.close()
+
+    except Exception:
+        app.logger.exception("Failed to process driver submission")
+
+        return jsonify({"status": "error", "message": "unable to process driver information"}), 500
+
+#get work address and the driver name work for the company
+@app.route("/req_dvr_work", methods=["POST"])
+def req_driver_workdetails():
+    csp = request.form.get("csp")
+
+    if not csp:
+        return jsonify({"status": "error"}), 400
+
+    c = None
+    con = None
+
+    try:
+        con = get_db()
+        c = con.cursor()
+        c.execute("SELECT first_name, last_name, work_address, id FROM driver_list WHERE csp_company = %s ORDER BY first_name ASC",(csp,),)
+
+        details = c.fetchall()
+
+        c.execute("SELECT DISTINCT date FROM planning WHERE csp=%s")
+
+        distinct_date = c.fetchall()
+
+        full_names = []
+        work_addresses = []
+
+        if details:
+            for f_name, l_name, work, id_num in details:
+                full_names.append(f"{f_name} {l_name} ({id_num})")
+                if work not in work_addresses:
+                    work_addresses.append(work)
+
+        if distinct_date:
+            date_list = [row[0].strftime("%Y-%m-%d") for row in distinct_date]
+
+            return jsonify({"full_names": full_names, "work_address": work_addresses, "date": date_list}), 200
+
+    except Exception as e:
+        if con:
+            con.rollback()
+            app.logger.exception("Database error while processing getting the req_dvr_work")
+            return jsonify({"status": "error"}), 500
+    finally:
+        if c:
+            c.close()
+        if con:
+            con.close()
+
+#create plan today from yesterday
+@app.route("/create_plan_from_yesterday", methods={"POST"})
+def create_plan_from_yesterday():
+    today = datetime.now().date()
+    yesterday = today - timedelta(days=1)
+    today_date = today.strftime("%Y-%m-%d")
+    yesterday_date = yesterday.strftime("%Y-%m-%d")
+
+    csp = request.form.get("csp")
+    address = request.form.get("address")
+    day = request.form.get("day")
+
+    if not csp or not address:
+        return jsonify({"error": "No csp data received."})
+
+    if day == "Yesterday":
+        date = yesterday_date
+    elif day == "Friday":
+        friday = today - timedelta(days=3)
+        date = friday.strftime("%Y-%m-%d")
+    elif day == "Saturday":
+        saturday = today - timedelta(days=2)
+        date = saturday.strftime("%Y-%m-%d")
+    elif day == "Sunday":
+        date = yesterday_date
+
+    c = None
+    con = None
+
+    try:
+        con = get_db()
+        c = con.cursor()
+        c.execute("SELECT date FROM planning WHERE date = %s AND csp_company = %s AND work_address = %s",(today_date, csp, address),)
+        check_existance = c.fetchone()
+        if check_existance:
+            return jsonify({"status": "exists"}), 409
+        
+        c.execute("""INSERT INTO planning (date, route, csp_company, company, name, work_address, contact_no, driver_id, email, status, insert_time, updated_time) SELECT %s, route, csp_company, company, name, work_address, contact_no, driver_id, email, %s, NOW(), NOW() FROM planning WHERE date = %s AND csp_company = %s AND work_address = %s""",(date, "Pending", yesterday_date, csp, address),)
+
+        con.commit()
+
+        return jsonify({"status": "success"}), 200
+
+    except Exception as e:
+        if con:
+            con.rollback()
+            app.logger.exception("Database error while inserting data for function create_plan_from_yesterday")
+            return jsonify({"status": "error"}), 500
+    finally:
+        if c:
+            c.close()
+        if con:
+            con.close()
+
+#create plan from today to tomorrow
+@app.route("/create_plan_from_today", methods={"POST"})
+def create_plan_from_today_tomorrow():
+    today = datetime.now().date()
+    today_date = today.strftime("%Y-%m-%d")
+
+    csp = request.form.get("csp")
+    address = request.form.get("address")
+    day = request.form.get("day")
+
+    if not csp or not address:
+        return jsonify({"error": "No csp data received."})
+
+    if day == "Tomorrow":
+        saturday = today + timedelta(days=1)
+        date = saturday.strftime("%Y-%m-%d")
+    elif day == "Sunday":
+        sunday = today + timedelta(days=2)
+        date = sunday.strftime("%Y-%m-%d")
+    elif day == "Monday":
+        monday = today + timedelta(days=3)
+        date = monday.strftime("%Y-%m-%d")
+    elif day == "Tuesday":
+        tuesday = today + timedelta(days=4)
+        date = tuesday.strftime("%Y-%m-%d")
+
+    c = None
+    con = None
+
+    try:
+        con = get_db()
+        c = con.cursor()
+        c.execute("SELECT date FROM planning WHERE date = %s AND csp_company = %s AND work_address = %s",(date, csp, address),)
+        check_existance = c.fetchone()
+        if check_existance:
+            return jsonify({"status": "exists"}), 409
+        
+        c.execute("""INSERT INTO planning (date, route, csp_company, company, name, work_address, contact_no, driver_id, email, status, insert_time, updated_time) SELECT %s, route, csp_company, company, name, work_address, contact_no, driver_id, email, status = %s, NOW(), NOW() FROM planning WHERE date = %s AND csp_company = %s AND work_address = %s""",(date, "Pending", today_date, csp, address),)
+
+        con.commit()
+
+        return jsonify({"status": "success"}), 200
+
+    except Exception as e:
+        if con:
+            con.rollback()
+            app.logger.exception("Database error while inserting data for function create_plan_from_yesterday")
+            return jsonify({"status": "error"}), 500
+    finally:
+        if c:
+            c.close()
+        if con:
+            con.close()
+
+#create plan between custom dates
+@app.route("/plan_custom_dates", methods={"POST"})
+def create_plan_from_today_tomorrow():
+    today = datetime.now().date()
+    today_date = today.strftime("%Y-%m-%d")
+
+    csp = request.form.get("csp")
+    address = request.form.get("address")
+    date_from = request.form.get("from_date")
+    date_to = request.form.get("to_date")
+
+    if not csp or not address:
+        return jsonify({"error": "No csp data received."})
+
+    c = None
+    con = None
+
+    try:
+        con = get_db()
+        c = con.cursor()
+        c.execute("SELECT date FROM planning WHERE date = %s AND csp_company = %s AND work_address = %s",(date_to, csp, address),)
+        check_existance = c.fetchone()
+        if check_existance:
+            return jsonify({"status": "exists"}), 409
+        
+        c.execute("""INSERT INTO planning (date, route, csp_company, company, name, work_address, contact_no, driver_id, email, status, insert_time, updated_time) SELECT %s, route, csp_company, company, name, work_address, contact_no, driver_id, email, %s, NOW(), NOW() FROM planning WHERE date = %s AND csp_company = %s AND work_address = %s""",(date_to, "Pending", date_from, csp, address),)
+
+        con.commit()
+
+        return jsonify({"status": "success"}), 200
+
+    except Exception as e:
+        if con:
+            con.rollback()
+            app.logger.exception("Database error while inserting data for function plan_custom_dates")
+            return jsonify({"status": "error"}), 500
+    finally:
+        if c:
+            c.close()
+        if con:
+            con.close()
+
+#plan individual driver
+@app.route("/plan_individual_driver", methods={"POST"})
+def plan_individual_driver():
+    today = datetime.now().date()
+    today_date = today.strftime("%Y-%m-%d")
+
+    csp = request.form.get("csp")
+    address = request.form.get("address")
+    date_work = request.form.get("date_work")
+    person_work = request.form.get("person_work")
+    driver_id = request.form.get("driver_id")
+
+    if not csp or not address or not date_work or not person_work or not driver_id:
+        return jsonify({"error": "No csp data received."})
+
+    c = None
+    con = None
+
+    try:
+        con = get_db()
+        c = con.cursor()
+        c.execute("SELECT date, name, work_address FROM planning WHERE date = %s AND name = %s AND csp_company = %s AND work_address = %s",(date_work, person_work, csp, address),)
+        check_existance = c.fetchone()
+        if check_existance:
+            return jsonify({"status": "exists"}), 409
+
+        c.execute("SELECT contact_no, email FROM driver_list WHERE id=%s",(driver_id,),)
+        get_id_info = c.fetchone()
+
+        contact_no = ''
+        email = ''
+
+        if get_id_info:
+            contact_no = get_id_info[0]
+            email = get_id_info[1]
+        
+        c.execute("""INSERT INTO planning (date, route, company, name, work_address, contact_no, driver_id, email, status, insert_time, updated_time) VALUES (%s, "", %s, %s, %s, %s, %s, %s, "Pending", NOW(), NOW())""",(date_work, csp, person_work, address, contact_no, driver_id, email))
+
+        con.commit()
+
+        return jsonify({"status": "success"}), 200
+
+    except Exception as e:
+        if con:
+            con.rollback()
+            app.logger.exception("Database error while inserting data for function plan_individual_driver")
+            return jsonify({"status": "error"}), 500
+    finally:
+        if c:
+            c.close()
+        if con:
+            con.close()
+
 
 if __name__ == "__main__":
     app.run(port=5000, debug=True)
