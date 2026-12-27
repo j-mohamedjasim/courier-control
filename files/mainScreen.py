@@ -7,11 +7,15 @@ from PIL import Image, ImageTk
 import os
 import sys
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from contextlib import ExitStack
 import json
 
+today = datetime.now().date()
+
 documents = ['Payslip', 'Driving License', 'Birth Certificate', 'Proof Of Address']
+
+next_15_days = [(datetime.now() + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(15)]
 
 def resource_path(relative_path):
     base_path = getattr(
@@ -69,6 +73,10 @@ def is_valid_date(date_str: str, fmt: str = "%Y-%m-%d") -> bool:
 
 def main_screen(root, goBack, email=None, username=None, company=None, name=None, job_title=None, subscription=None):
 
+    def clear_widgets():
+        for widget in frame2.winfo_children():
+            widget.destroy()
+
     for widget in root.winfo_children():
         widget.grid_remove()
 
@@ -83,8 +91,7 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
     frame2.pack(side='right', padx=5, pady=5, expand=True, fill='both')
 
     def add_driver(event=None):
-        for widget in frame2.winfo_children():
-            widget.destroy()
+        clear_widgets()
 
         selected_docs = {}
         PLACEHOLDER = "Select a Document"
@@ -309,6 +316,8 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
                     "amount": values[1]
                 })
 
+            submit_form.config(state='disabled')
+
             data = {
                 "company": company,
                 "first_name": first_name,
@@ -338,7 +347,7 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
                 "bank_sort_code": bank_sort_code,
                 "ref": ref,
                 "bonus": str(bonus),
-                "bonus_after_stop": bonus_after_stop,
+                "bonus_after_stop": str(bonus_after_stop),
                 "stop_no": stop_no,
                 "bonus_price": bonus_price,
                 "completed_education": completed_education,
@@ -352,8 +361,14 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
                 "full_address_2": full_address_2,
                 "contact_2": contact_2,
                 "relation_2": relation_2,
-                "tree_data": json.dumps(tree_data)
+                "tree_data": json.dumps(tree_data),
+                "csp": company
             }
+
+            data["doc_1_type"] = doc_1_var.get()
+            data["doc_2_type"] = doc_2_var.get()
+            data["doc_3_type"] = doc_3_var.get()
+            data["doc_4_type"] = doc_4_var.get()
 
             with ExitStack() as stack:
                 files = []
@@ -372,6 +387,106 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
 
                 response.raise_for_status()
 
+                response_data = response.json()
+
+                if response_data.get("status") == "success":
+                    messagebox.showinfo("Success", response_data.get("message", "Driver information processed successfully"))
+                    companyList_var.set('Select Company')
+                    fName.delete(0, 'end')
+                    lName.delete(0, 'end')
+                    workAddress_var.set('Select Work Address')
+                    address1.delete(0, 'end')
+                    address2.delete(0, 'end')
+                    contact.delete(0, 'end')
+                    city.delete(0, 'end')
+                    postcode.delete(0, 'end')
+                    email.delete(0, 'end')
+                    dbsChecks_var.set('DBS Checks')
+                    licence_no.delete(0, 'end')
+                    expire_date.delete(0, 'end')
+                    dob.delete(0, 'end')
+                    payment_var.set('Payment Type')
+                    stop_rate_var.set('Stop Rate Type')
+                    standard_rate.delete(0, 'end')
+                    variable_rate_from.delete(0, 'end')
+                    variable_rate_price.delete(0, 'end')
+                    after_variable.delete(0, 'end')
+                    after_variable_price.delete(0, 'end')
+                    other_rate.delete(0, 'end')
+                    bank_name.delete(0, 'end')
+                    full_name.delete(0, 'end')
+                    account_no.delete(0, 'end')
+                    sort_code.delete(0, 'end')
+                    reference.delete(0, 'end')
+                    auto_bonus_var.set(0)
+                    after_stop_var.set(0)
+                    no_stop.delete(0, 'end')
+                    bonus_amount.delete(0, 'end')
+                    education_level.delete(0, 'end')
+                    college.delete(0, 'end')
+                    graduation_date.delete(0, 'end')
+                    full_name1.delete(0, 'end')
+                    full_address1.delete(0, 'end')
+                    phone1.delete(0, 'end')
+                    relationship1.delete(0, 'end')
+                    full_name2.delete(0, 'end')
+                    full_address2.delete(0, 'end')
+                    phone2.delete(0, 'end')
+                    relationship2.delete(0, 'end')
+
+                    for item in treeview.get_children():
+                        treeview.delete(item)
+
+                    doc_1_var.set(PLACEHOLDER)
+                    doc_2_var.set(PLACEHOLDER)
+                    doc_3_var.set(PLACEHOLDER)
+                    doc_4_var.set(PLACEHOLDER)
+                    docs_1.delete(0, 'end')
+                    docs_2.delete(0, 'end')
+                    docs_3.delete(0, 'end')
+                    docs_4.delete(0, 'end')
+
+                    selected_docs.clear()
+
+                    submit_form.config(state='normal')
+
+                    companyList.focus_set()
+
+                elif response_data.get("status") == "error":
+                    messagebox.showerror("Error", response_data.get("message", "An error occurred while processing driver information. Please try again or contact app owner at j.mohamedjasim@outlook.com"))
+                    submit_form.config(state='normal')
+                    return
+                
+        def cant_find(event=None):
+            cant = ct.CTkToplevel(root)
+            cant.title('Create Driver Work Details')
+            cant.geometry("500x300")
+            cant.grab_set()
+            cant.transient(root)
+            cant.focus_set()
+
+            def add_to_root():
+                company = company_name.get().title().strip()
+                full_addresses = full_address.get().title().strip()
+
+                if not company or not full_addresses:
+                    messagebox.showerror('Error', 'Please enter company name the driver intended to add and the full address he will be working.')
+                    return
+
+                companyList_var.set(company)
+                workAddress_var.set(full_addresses)
+
+                cant.destroy()
+
+            company_name = ct.CTkEntry(cant, placeholder_text='Enter Company Name', width=360)
+            company_name.grid(row=0, column=0, padx=(10,0), pady=(10,0), sticky='w')
+
+            full_address = ct.CTkEntry(cant, placeholder_text='Enter Full Address', width=360)
+            full_address.grid(row=1, column=0, padx=(10,0), pady=(10,0), sticky='w')
+
+            add_to_root_button = ct.CTkButton(cant, text='Add', command=add_to_root)
+            add_to_root_button.grid(row=2, column=0, padx=(10,0), pady=(10,0), sticky='w')
+
         frame_for_personal = ct.CTkScrollableFrame(frame2, label_text='Personal Details')
         frame_for_personal.pack(side='top', padx=5, pady=5, expand=True, fill='both')
         frame_for_personal._scrollbar.grid_forget()
@@ -389,6 +504,10 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
         workAddress_var = ct.StringVar(value='Select Work Address') #function to make on this to get all the work address that they serve.
         workAddress = ct.CTkComboBox(frame_for_personal, width=360, variable=workAddress_var, values=[],  state='readonly')
         workAddress.grid(row=1, column=0, padx=(10,0), pady=(10,0), sticky='w', columnspan=2)
+
+        cant_find_company = ct.CTkLabel(frame_for_personal, text="Can't find the comapny the driver working for?", font=('Helvatica', 16, 'italic'), text_color='green', cursor='hand2')
+        cant_find_company.grid(row=1, column=1, columnspan=2, sticky='e', padx=(5,10), pady=(10,0))
+        cant_find_company.bind('<Button-1>', cant_find)
 
         address1 = ct.CTkEntry(frame_for_personal, placeholder_text='Address 1', width=300)
         address1.grid(row=2, column=0, columnspan=2, padx=(10,0), pady=(10,0), sticky='w')
@@ -466,7 +585,7 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
                 after_variable_price.grid()
 
         payment_var = ct.StringVar(value='Payment Type')
-        payment = ct.CTkComboBox(work_details, width=150, variable=payment_var, values=['Stop Rate', 'Day Rate', 'Weekly', 'Monthly'], state='readonly', command=payment_def)
+        payment = ct.CTkComboBox(work_details, width=150, variable=payment_var, values=['Stop Rate', 'Day Rate'], state='readonly', command=payment_def)
         payment.grid(row=0, column=0, padx=(10,0), pady=(10,0), sticky='w')
 
         stop_rate_var = ct.StringVar(value='Stop Rate Type')
@@ -706,7 +825,7 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
             foreground="white",
             relief="flat",
         )
-        style.map("Treeview.Heading", background=[("active", "#333333")])
+        style.map("Treeview.Heading", background=[("active", "#060606")])
 
         columns= ('deduction', 'cost')
 
@@ -756,11 +875,352 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
         add_button = ct.CTkButton(frame_values, text='Add', command=add_row)
         add_button.grid(row=0, column=2, padx=(10,0), pady=(10,0), sticky='w')
 
-        information = ct.CTkLabel(frame_values, text="Only use this option if the payment needs to be reoccured everytime when you pay the wages.", text_color='green', font=("Helvatica", 16, "italic"))
+        information = ct.CTkLabel(frame_values, text="Only use this option if the deduction needs to be reoccured everytime when you pay the wages.", text_color='green', font=("Helvatica", 16, "italic"))
         information.grid(row=1, column=0, columnspan=3, padx=(10,0), pady=(10,0))
 
         submit_form = ct.CTkButton(deduction, text='Submit Form', command=submit_form_func)
         submit_form.pack(side='right', padx=130, pady=50)
+
+    def add_datas(event=None):
+
+        clear_widgets()
+
+        def plan_toplevel():
+            plan = ct.CTkToplevel(root)
+            plan.title('Driver Plan')
+            plan.geometry('1100x200')
+            plan.transient(root)
+            plan.grab_set()
+            plan.focus_set()
+
+            def get_company_workdetails():
+                try:
+                    response = requests.post(
+                        "https://courier-control.onrender.com/req_dvr_work",
+                        data={
+                            "csp": company,
+                        },
+                        timeout=60,
+                    )
+
+                    response.raise_for_status()
+                    data = response.json()
+
+                    full_names = data.get("full_names", [])
+                    work_addresses = data.get("work_address", [])
+                    date_list = data.get("date", [])
+
+                    person_work.configure(values=full_names)
+                    work_address.configure(values=work_addresses)
+                    today_from_other_date.configure(values=date_list)
+
+                except requests.exceptions.RequestException as e:
+                    messagebox.showerror("Error", f"Error retrieving driver details: {e}", icon="error")
+
+            get_company_workdetails()
+
+            def get_today_from_yesterday():
+                day_name = today.strftime("%A")
+                if day_name == "Monday":
+                    get_day = messagebox.askyesno("Question", "Today is Monday. Would you like to plan from Sunday?", icon="question")
+                    if get_day:
+                        day = "Sunday"
+                    else:
+                        get_day1 = messagebox.askyesno("Question", "Would you like to plan from Saturday", icon="question")
+                        if get_day1:
+                            day = "Saturday"
+                        else:
+                            get_day2 = messagebox.askyesno("Question", "Would you like to plan from Friday", icon="question")
+                            if get_day2:
+                                day = "Friday"
+                else:
+                    messagebox.showwarning('Warning', 'Today is Monday. You cannot plan it from any other date apart from Sunday, Saturday, or Friday')
+                    return
+
+                day = "Yesterday"
+                
+                get_work_address = work_address_top.get()
+                if get_work_address == "Select Work Address":
+                    messagebox.showinfo("Information", "Please select the work address from the drop down menu below to create plan for that depot", icon="info")
+                    return
+                try:
+                    today_plan.configure(state='disabled')
+                    response = requests.post(
+                        "https://courier-control.onrender.com/create_plan_from_yesterday",
+                        data={
+                            "csp": company,
+                            "address": get_work_address,
+                            "day": day,
+                        },
+                        timeout=60,
+                    )
+
+                    response.raise_for_status()
+                    if response.status_code == 500:
+                        messagebox.showerror("Error", "Internal sever error", icon="error")
+                        return
+                    elif response.status_code == 200:
+                        messagebox.showerror("Error", "Could not create route for today from yesterday data.\n\nPlease try again later by today or check your internet connection.\n\nIf still same message apprears, please contact app owner at j.mohamedjasim@outlook.com", icon="info")
+                        return
+                    elif response.status_code == 200:
+                        messagebox.showinfo("Success", "Today plan has been created from yesterday.", icon="info")
+                        plan.destroy()
+                        return
+                    elif response.status_code == 409:
+                        messagebox.showwarning("Warning", "The date you have requested for already exist. Do not click so many times to avoid duplicating the data.")
+                        return
+                    today_plan.configure(state='normal')
+                except requests.exceptions.RequestException as e:
+                    messagebox.showerror("Error", f"Error retrieving information: {e}", icon="error")
+                    today_plan.configure(state='normal')
+
+            def tomorrow_plan_from_today():
+                day_name = today.strftime("%A")
+
+                if day_name == "Friday":
+                    get_day = messagebox.askyesno("Question", "Today is Friday, Would you like to plan day for Saturday?", icon="question")
+                    if get_day:
+                        day = "Saturday"
+                    else:
+                        get_day1 = messagebox.askyesno("Question", "Would you then plan day for Sunday?", icon="question")
+                        if get_day1:
+                            day = "Sunday"
+                        else:
+                            get_day2 = messagebox.askyesno("Question", "Would you then plan day for Monday?", icon="question")
+                            if get_day2:
+                                day = "Monday"
+                            else:
+                                get_day3 = messagebox.askyesno("Question", "Would you then plan day for Tuesday?", icon="question")
+                                if get_day3:
+                                    day = "Tuesday"
+                                else:
+                                    messagebox.showerror("Error", "Today is Friday. You cannot plan it from any other date apart from Saturday, Sunday, Monday, or Tuesday", icon="error")
+                                    return
+
+                day = "Tomorrow"
+
+                get_work_address = work_address_top.get()
+                if get_work_address == "Select Work Address":
+                    messagebox.showinfo("Information", "Please select the work address from the drop down menu below to create plan for that depot", icon="info")
+                    return
+
+                try:
+                    tomorrow_plan.configure(state='disabled')
+                    response = requests.post(
+                        "https://courier-control.onrender.com/create_plan_from_today",
+                        data={
+                            "csp": company,
+                            "address": get_work_address,
+                            "day": day,
+                        },
+                        timeout=60,
+                    )
+
+                    response.raise_for_status()
+                    if response.status_code == 500:
+                        messagebox.showerror("Error", "Internal sever error", icon="error")
+                        return
+                    elif response.status_code == 200:
+                        messagebox.showerror("Error", "Could not create route for today from yesterday data.\n\nPlease try again later by today or check your internet connection.\n\nIf still same message apprears, please contact app owner at j.mohamedjasim@outlook.com", icon="info")
+                        return
+                    elif response.status_code == 200:
+                        messagebox.showinfo("Success", "Today plan has been created from yesterday.", icon="info")
+                        plan.destroy()
+                        return
+                    elif response.status_code == 409:
+                        messagebox.showwarning("Warning", "The date you have requested for already exist. Do not click so many times to avoid duplicating the data.")
+                        return
+                    tomorrow_plan.configure(state='normal')
+                except requests.exceptions.RequestException as e:
+                    messagebox.showerror("Error", f"Error retrieving information: {e}", icon="error")
+                    tomorrow_plan.configure(state='normal')
+
+            def create_plan_custom_dates():
+                from_date = today_from_var.get()
+                to_date = to_var.get()
+                get_work_address = work_address_top.get()
+
+                if from_date == 'Plan From This Date' or to_date == 'Plan From This Date' or get_work_address == 'Select Work Address':
+                    messagebox.showerror('Error', 'Please select valid date from and to and valid work address', icon="error")
+                    return
+
+                try:
+                    today_from.configure(status='disabled')
+                    to_anotherday.configure(status='disabled')
+                    plan_button.configure(status='disabled')
+
+                    response = requests.post(
+                        "https://courier-control.onrender.com/plan_custom_dates",
+                        data={
+                            "csp": company,
+                            "address": get_work_address,
+                            "from_date": from_date,
+                            "to_date": to_date,
+                        },
+                        timeout=60,
+                    )
+
+                    response.raise_for_status()
+                    if response.status_code == 500:
+                        messagebox.showerror("Error", "Internal sever error", icon="error")
+                        return
+                    elif response.status_code == 200:
+                        messagebox.showerror("Error", "Could not create route for today from yesterday data.\n\nPlease try again later by today or check your internet connection.\n\nIf still same message apprears, please contact app owner at j.mohamedjasim@outlook.com", icon="info")
+                        return
+                    elif response.status_code == 200:
+                        messagebox.showinfo("Success", "Today plan has been created from yesterday.", icon="info")
+                        plan.destroy()
+                        return
+                    elif response.status_code == 409:
+                        messagebox.showwarning("Warning", "The date you have requested for already exist. Do not click so many times to avoid duplicating the data.")
+                        return
+                    today_from.configure(status='normal')
+                    to_anotherday.configure(status='normal')
+                    plan_button.configure(status='normal')
+                except requests.exceptions.RequestException as e:
+                    messagebox.showerror("Error", f"Error retrieving information: {e}", icon="error")
+                    today_from.configure(status='normal')
+                    to_anotherday.configure(status='normal')
+                    plan_button.configure(status='normal')
+
+            def add_individual_driver():
+                date_work = date_work_var.get()
+                person_work = person_work_var.get()
+                get_work_address = work_address_top.get()
+
+                full_name, driver_id = person_work.rsplit(" (", 1)
+                driver_id = driver_id.rsplit(")")
+
+                if date_work == 'Select Date Of Work' or person_work == 'Select Driver' or get_work_address == 'Select Work Address':
+                    messagebox.showerror("Error", "Please select valid option for driver work date, driver name, and work address.")
+                    return
+
+                try:
+                    insert_person.configure(state='disabled')
+
+                    response = requests.post(
+                        "https://courier-control.onrender.com/plan_individual_driver",
+                        data={
+                            "csp": company,
+                            "address": get_work_address,
+                            "date_work": date_work,
+                            "person_work": person_work,
+                            "driver_id": driver_id,
+                        },
+                        timeout=60,
+                    )
+
+                    response.raise_for_status()
+                    if response.status_code == 500:
+                        messagebox.showerror("Error", "Internal sever error", icon="error")
+                        return
+                    elif response.status_code == 200:
+                        messagebox.showerror("Error", "Could not create route for today from yesterday data.\n\nPlease try again later by today or check your internet connection.\n\nIf still same message apprears, please contact app owner at j.mohamedjasim@outlook.com", icon="info")
+                        return
+                    elif response.status_code == 200:
+                        messagebox.showinfo("Success", "Today plan has been created from yesterday.", icon="info")
+                        plan.destroy()
+                        return
+                    elif response.status_code == 409:
+                        messagebox.showwarning("Warning", "The date you have requested for already exist. Do not click so many times to avoid duplicating the data.")
+                        return
+                    insert_person.configure(status='normal')
+                except requests.exceptions.RequestException as e:
+                    messagebox.showerror("Error", f"Error retrieving information: {e}", icon="error")
+                    insert_person.configure(status='normal')
+
+
+            today_plan = ct.CTkButton(plan, text='Plan Today From Yesterday', command=get_today_from_yesterday)
+            today_plan.grid(row=0, column=0, padx=10, pady=10)
+
+            tomorrow_plan = ct.CTkButton(plan, text='Plan Tomorrow From Today', command=tomorrow_plan_from_today)
+            tomorrow_plan.grid(row=0, column=1, padx=10, pady=10)
+
+            today_from_var = ct.StringVar(value='Plan From This Date')
+            today_from = ct.CTkComboBox(plan, values=[], variable=today_from_var, state='readonly', width=190)
+            today_from.grid(row=1, column=0, padx=10, pady=10)
+
+            to_var = ct.StringVar(value='To This Date')
+            to_anotherday = ct.CTkComboBox(plan, values=next_15_days, variable=to_var, state='readonly', width=190)
+            to_anotherday.grid(row=1, column=1, padx=10, pady=10)
+
+            plan_button = ct.CTkButton(plan, text="Create Plan", command=create_plan_custom_dates)
+            plan_button.grid(row=1, column=2, padx=10, pady=10)
+
+            frame_plan = ct.CTkFrame(plan, height=20)
+            frame_plan.pack(side='top', expand=True, fill='both')
+
+            date_work_var = ct.StringVar(value='Select Date Of Work')
+            date_work = ct.CTkComboBox(frame_plan, values=next_15_days, variable=date_work_var, state='readonly', width=210)
+            date_work.grid(row=0, column=0, padx=10, pady=10, sticky='w')
+
+            person_work_var = ct.StringVar(value='Select Driver')
+            person_work = ct.CTkComboBox(frame_plan, values=[], variable=person_work_var, state='readonly', width=550)
+            person_work.grid(row=0, column=1, padx=10, pady=10, sticky='w')
+
+            work_address_top = ct.StringVar(value='Select Work Address')
+            work_address = ct.CTkComboBox(frame_plan, values=[], variable=work_address_top, state='readonly', width=550)
+            work_address.grid(row=1, column=1, padx=10, pady=10, sticky='w')
+
+            insert_person = ct.CTkButton(frame_plan, text='Insert')
+            insert_person.grid(row=0, column=2, padx=10, pady=10, sticky='w', rowspan=2)
+
+        search_frame = ct.CTkScrollableFrame(frame2, label_text='Search', height=70)
+        search_frame.pack(side='top', padx=5, pady=5, expand=True, fill='both')
+        search_frame._scrollbar.grid_remove()
+
+        company_select_var = ct.StringVar(value='Select Company')
+        company_select = ct.CTkComboBox(search_frame, values=[], variable=company_select_var)
+        company_select.grid(row=0, column=0, padx=(10,0), pady=(10,0), sticky='w')
+
+        search_button = ct.CTkButton(search_frame, text="Search", cursor='hand2')
+        search_button.grid(row=0, column=1, padx=(10,0), pady=(10,0), sticky='w')
+
+        detail_treeview = ct.CTkFrame(frame2)
+        detail_treeview.pack(side='top', padx=5, pady=5, expand=True, fill='both')
+
+        columns = ('first_name', 'last_name', 'work_address', 'stop', 'wages', 'bonus', 'deduction', 'status')
+        treeview2 = ttk.Treeview(detail_treeview, columns=columns, show='headings', height=28)
+        treeview2.pack(fill='both', expand=True)
+
+        style = ttk.Style()
+        style.theme_use("default")
+        style.configure(
+            "Treeview",
+            background="#2b2b2b",
+            foreground="white",
+            fieldbackground="#2b2b2b",
+            borderwidth=0,
+            rowheight=28,
+        )
+        style.configure(
+            "Treeview.Heading",
+            background="#1f1f1f",
+            foreground="white",
+            relief="flat",
+        )
+        style.map("Treeview.Heading", background=[("active", "#060606")])
+
+        treeview2.heading('first_name', text='First Name')
+        treeview2.heading('last_name', text='Last Name')
+        treeview2.heading('work_address', text='Work Address')
+        treeview2.heading('stop', text='Stop')
+        treeview2.heading('wages', text='Wages')
+        treeview2.heading('bonus', text='Bonus')
+        treeview2.heading('deduction', text='Deduction')
+        treeview2.heading('status', text='Status')
+
+        treeview2.column('first_name', width=130)
+        treeview2.column('last_name', width=130)
+        treeview2.column('work_address', width=250)
+        treeview2.column('stop', width=40)
+        treeview2.column('wages', width=40)
+        treeview2.column('bonus', width=50)
+        treeview2.column('deduction', width=90)
+        treeview2.column('status', width=60)
+
+        plan_button = ct.CTkButton(detail_treeview, text='Plan', command=plan_toplevel)
+        plan_button.pack(side='right', padx=50, pady=10)
 
 
     img_path = resource_path('pics/dashboard.PNG')
@@ -785,4 +1245,4 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
 
     data_label = ct.CTkLabel(frame, image=add_data, cursor='hand2', text='')
     data_label.pack(side='top', pady=5)
-    #data_label.bind("<Button-1>", )
+    data_label.bind("<Button-1>", add_datas)
