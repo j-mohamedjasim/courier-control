@@ -503,7 +503,7 @@ def req_driver_workdetails():
     try:
         con = get_db()
         c = con.cursor()
-        c.execute("SELECT first_name, last_name, work_address, id FROM driver_list WHERE csp_company = %s ORDER BY first_name ASC",(csp,),)
+        c.execute("SELECT first_name, last_name, work_address, id, company FROM driver_list WHERE csp_company = %s ORDER BY first_name ASC",(csp,),)
 
         details = c.fetchall()
 
@@ -513,17 +513,20 @@ def req_driver_workdetails():
 
         full_names = []
         work_addresses = []
+        comp = []
 
         if details:
-            for f_name, l_name, work, id_num in details:
+            for f_name, l_name, work, id_num, company in details:
                 full_names.append(f"{f_name} {l_name} ({id_num})")
                 if work not in work_addresses:
                     work_addresses.append(work)
+                if company not in comp:
+                    comp.append(company)
 
         if distinct_date:
             date_list = [row[0].strftime("%Y-%m-%d") for row in distinct_date]
 
-            return jsonify({"full_names": full_names, "work_address": work_addresses, "date": date_list}), 200
+            return jsonify({"full_names": full_names, "work_address": work_addresses, "date": date_list, "company": comp}), 200
 
     except Exception as e:
         if con:

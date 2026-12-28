@@ -912,7 +912,7 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
 
                     person_work.configure(values=full_names)
                     work_address.configure(values=work_addresses)
-                    today_from_other_date.configure(values=date_list)
+                    today_from.configure(values=date_list)
 
                 except requests.exceptions.RequestException as e:
                     messagebox.showerror("Error", f"Error retrieving driver details: {e}", icon="error")
@@ -1162,8 +1162,28 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
             work_address = ct.CTkComboBox(frame_plan, values=[], variable=work_address_top, state='readonly', width=550)
             work_address.grid(row=1, column=1, padx=10, pady=10, sticky='w')
 
-            insert_person = ct.CTkButton(frame_plan, text='Insert')
+            insert_person = ct.CTkButton(frame_plan, text='Insert', command=add_individual_driver)
             insert_person.grid(row=0, column=2, padx=10, pady=10, sticky='w', rowspan=2)
+
+        def get_csp():
+            try:
+                response = requests.post(
+                    "https://courier-control.onrender.com/req_dvr_work",
+                    data={
+                        "csp": company,
+                    },
+                    timeout=60,
+                )
+
+                response.raise_for_status()
+                data = response.json()
+
+                company_list = data.get("company", [])
+
+                company_select.configure(values=company_list)
+
+            except requests.exceptions.RequestException as e:
+                messagebox.showerror("Error", f"Error retrieving driver details: {e}", icon="error")
 
         search_frame = ct.CTkScrollableFrame(frame2, label_text='Search', height=70)
         search_frame.pack(side='top', padx=5, pady=5, expand=True, fill='both')
