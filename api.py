@@ -138,10 +138,11 @@ def check_unique():
 
     email = (data.get("email") or "").strip()
     username = (data.get("username") or "").strip()
+    company = (data.get("company") or "").strip()
 
     con = get_db()
     c=con.cursor()
-    c.execute("SELECT FROM customer_plan WHERE email = %s OR username = %s LIMIT 1",(email or None, username or None),)
+    c.execute("SELECT * FROM customer_plan WHERE (email = %s OR username = %s) AND company = %s LIMIT 1",(email or None, username or None, company),)
     row = c.fetchone()
 
     c.close()

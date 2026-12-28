@@ -234,6 +234,7 @@ def SetupAccountWindow(root, goBack):
             json={
                 "email": fullEmail,
                 "username": user,
+                "company": companyName,
             },
             timeout=60,
         )
@@ -243,7 +244,7 @@ def SetupAccountWindow(root, goBack):
         if data.get("unique") is True or data.get("success") is True:
             pass
         else:
-            messagebox.showerror("Error", "Please select unique email or username as one of them already exist.")
+            messagebox.showerror("Error", "Please select unique email or username or company as one of them already exist.")
             submitButton.configure(state='normal')
             return
         
