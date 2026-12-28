@@ -73,9 +73,22 @@ def is_valid_date(date_str: str, fmt: str = "%Y-%m-%d") -> bool:
 
 def main_screen(root, goBack, email=None, username=None, company=None, name=None, job_title=None, subscription=None):
 
-    def clear_widgets():
+    def clear_widgets(activeWidget):
         for widget in frame2.winfo_children():
             widget.destroy()
+
+        if activeWidget == "dash":
+            dash_label.configure(fg_color="black")
+            driver_label.configure(fg_color="transparent")
+            data_label.configure(fg_color="transparent")
+        elif activeWidget == "add driver":
+            driver_label.configure(fg_color="black")
+            data_label.configure(fg_color="transparent")
+            dash_label.configure(fg_color="transparent")
+        elif activeWidget == "add data":
+            data_label.configure(fg_color="black")
+            driver_label.configure(fg_color="transparent")
+            dash_label.configure(fg_color="transparent")
 
     for widget in root.winfo_children():
         widget.grid_remove()
@@ -91,7 +104,7 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
     frame2.pack(side='right', padx=5, pady=5, expand=True, fill='both')
 
     def add_driver(event=None):
-        clear_widgets()
+        clear_widgets("add driver")
 
         selected_docs = {}
         PLACEHOLDER = "Select a Document"
@@ -883,7 +896,7 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
 
     def add_datas(event=None):
 
-        clear_widgets()
+        clear_widgets("add data")
 
         def plan_toplevel():
             plan = ct.CTkToplevel(root)
