@@ -129,8 +129,8 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
             return payload
 
         def submit_form_func():
-            company = companyList.get()#default value as 'Select Company'
-            if company == 'Select Company':
+            get_company = companyList.get()#default value as 'Select Company'
+            if get_company == 'Select Company':
                 messagebox_error('Company')
                 companyList.focus_set()
                 return
@@ -362,7 +362,7 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
                 "contact_2": contact_2,
                 "relation_2": relation_2,
                 "tree_data": json.dumps(tree_data),
-                "csp": company
+                "csp": get_company
             }
 
             data["doc_1_type"] = doc_1_var.get()
@@ -466,14 +466,14 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
             cant.focus_set()
 
             def add_to_root():
-                company = company_name.get().title().strip()
+                get_company = company_name.get().title().strip()
                 full_addresses = full_address.get().title().strip()
 
-                if not company or not full_addresses:
+                if not get_company or not full_addresses:
                     messagebox.showerror('Error', 'Please enter company name the driver intended to add and the full address he will be working.')
                     return
 
-                companyList_var.set(company)
+                companyList_var.set(get_company)
                 workAddress_var.set(full_addresses)
 
                 cant.destroy()
