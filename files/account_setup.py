@@ -180,6 +180,7 @@ def SetupAccountWindow(root, goBack):
         password1 = password.get().strip()
         password2 = reEnter.get().strip()
         userJob = userJobTitle.get().strip()
+        accType = accountType.get().strip()
 
         if not payment_success:
             messagebox.showerror("Payment Required", "Please verify your payment before creating an account.", icon='error')
@@ -227,6 +228,11 @@ def SetupAccountWindow(root, goBack):
                 userJobTitle.focus_set()
                 return
 
+            if accType == "":
+                messagebox.showerror("Error", "Please select the Account Type")
+                accountType.focus_set()
+                return
+
         submitButton.configure(state='disabled')
 
         response = requests.post(
@@ -262,6 +268,7 @@ def SetupAccountWindow(root, goBack):
                     "password": password1,
                     "userJob": userJob,
                     "email": fullEmail,
+                    "account": accType,
                 },
                 timeout=60,
             )

@@ -168,6 +168,7 @@ def create_account():
     password = (data.get("password") or "").strip()
     userJob = (data.get("userJob") or "").strip()
     email = (data.get("email") or "").strip()
+    accType = (data.get("account") or "").strip()
 
     if not username and not email:
         return jsonify({"error": "Username or email is required"}), 400
@@ -179,9 +180,14 @@ def create_account():
     try:
         con = get_db()
         c = con.cursor()
-        c.execute("UPDATE customer_plan SET company = %s, name = %s, address1 = %s, address2 = %s, city = %s, postcode = %s, username = %s, password = %s, job_title = %s WHERE username = %s OR email = %s",(company, name, address1, address2, city, postcode, username, password, userJob, username or None, email or None,),)
+        if accType == "Paid":
+            c.execute("UPDATE customer_plan SET company = %s, name = %s, address1 = %s, address2 = %s, city = %s, postcode = %s, username = %s, password = %s, job_title = %s WHERE username = %s OR email = %s",(company, name, address1, address2, city, postcode, username, password, userJob, username or None, email or None,),)
 
-        updated_rows = c.rowcount
+            updated_rows = c.rowcount
+        else:
+            c.execute("""INSERT INTO customer_plan (company, name, address1, address2, city, postcode, job_title, email, username, password, datetime, date, subscription_type, account_status) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW(), NOW(), 'Basic', 'Active')""",(company, name, address1, address2, city, postcode, userJob, email, username, password),)
+
+            updated_rows = c.rowcount
 
         con.commit()
     except Exception as e:
