@@ -1203,6 +1203,7 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
 
         def search_all_drivers():
             get_company = company_select_var.get()
+            search_button.configure(text="Loading...")
             try:
                 response = requests.post(
                     "https://courier-control.onrender.com/insert_drivers_treeview2",
@@ -1246,6 +1247,8 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
                 messagebox.showerror("Error", f"Error retrieving drivers: {e}", icon="error")
             except (ValueError, KeyboardInterrupt) as e:
                 messagebox.showerror("Error", f"Invalid driver data received: {e}", icon="error")
+            finally:
+                search_button.configure(text="Search")
 
         def search_drivers_in_thread():
             threading.Thread(target=search_all_drivers, daemon=True).start()
