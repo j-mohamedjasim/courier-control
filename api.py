@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from psycopg2.extras import Json
 from werkzeug.utils import secure_filename
 import json
+from decimal import Decimal
 
 def todayDate():
     today = datetime.today()
@@ -749,6 +750,130 @@ def plan_individual_driver():
         if con:
             con.close()
 
+#remove drivers from csp
+@app.route("/remove_driver", methods=["POST"])
+def remove_driver():
+    caseId = request.form.get("id")
+
+    if not caseId:
+        return jsonify({"status": "error"}), 400
+
+    c = None
+    con = None
+
+    try:
+        con = get_db()
+        c = con.cursor()
+        c.execute("DELETE FROM driver_list WHERE id=%s",(caseId,))
+        no_of_del = c.rowcount
+
+        if no_of_del == 0:
+            print("No rows deleted from romove_driver function")
+
+        con.commit()
+
+        return jsonify({"status": "success."}), 200
+    except Exception as e:
+        if con:
+            con.rollback()
+        app.logger.exception("Database error while executine func remove_driver")
+        return jsonify({"status": "error"}), 500
+    finally:
+        if c:
+            c.close()
+        if con:
+            con.close()
+
+#insert drivers into treeview2
+@app.route("/insert_drivers_treeview2", methods=["POST"])
+def insert_drivers_treeview2():
+    csp = request.form.get("csp")
+    company = request.form.get("company")
+
+    if not csp or not company:
+        return jsonify({"status": "error"}), 400
+
+    c = None
+    con = None
+
+    try:
+        con = get_db()
+        c = con.cursor()
+        c.execute("SELECT id, first_name, last_name, work_address, address_1, address_2, payment_type, stop_price, standard_price, variable_stop_from, variable_price_from, variable_stop_to, variable_price_to, day_price, bonus, bonus_after_stop, stop_no, bonus_price, deduction, status FROM driver_list WHERE company=%s AND csp_company = %s",(company, csp),)
+
+        driver_info = c.fetchall()
+
+        drivers = []
+
+        if driver_info:
+            for ids, first_name, last_name, work_address, address1, address2, payment_type, stop_price, standard_price, variable_stop_from, variable_price_from, variable_stop_to, variable_price_to, day_price, bonus, bonus_after_stop, stop_no, bonus_price, deduction, status in driver_info:
+
+                amount = 0.00
+                bonus_amount = 0.00
+
+                if payment_type.title() == 'Day Rate':
+                    amount = float(day_price or 0)
+                elif payment_type.title() == 'Stop Rate':
+                    if stop_price.title() == 'Standard':
+                        amount = float(standard_price or 0)
+                    elif stop_price.title() == 'Variable':
+                        amount = float(variable_price_from or 0)
+
+                if bonus == '1' and bonus_after_stop == '1':
+                    bonus_amount = float(bonus_price)
+                    amount += bonus_amount
+                elif bonus == '1' and bonus_after_stop in ('', '0'):
+                    bonus_amount = float(bonus_price)
+                    amount += float(bonus_price)
+                elif str(bonus) == '0':
+                    bonus_amount = 0.00
+
+                total_deduction = Decimal("0.00")
+
+                if deduction:
+
+                    if isinstance(deduction, str):
+                        deduction = json.loads(deduction)
+
+                    total_deduction = sum((Decimal(str(item.get("amount") or 0)) for item in (deduction or [])), Decimal("0.00"))
+
+                    final_amount = Decimal(str(amount)) - total_deduction
+                else:
+                    final_amount = amount
+
+                driver = {
+                    "id": ids,
+                    "first_name": first_name,
+                    "last_name": last_name,
+                    "work_address": " ".join(str(part) for part in (work_address, address1, address2) if part),
+                    "stop": '0',
+                    "wages": f"{final_amount:.2f}",
+                    "bonus": f"{bonus_amount:.2f}",
+                    "deduction": f"{total_deduction:.2f}",
+                    "status": status
+                }
+
+                drivers.append(driver)
+
+            return jsonify({
+                "status": "success",
+                "drivers": drivers
+            }), 200
+        else:
+            return jsonify({"status": "error"}), 404
+
+    except Exception:
+        if con:
+            con.rollback()
+        app.logger.exception("Database error causing while processing insert_drivers_treeview2")
+        print("Database error causing while processing insert_drivers_treeview2")
+        return jsonify({"status": "error", "message": "Unable to retrieve driver information"}), 500
+    finally:
+        if c:
+            c.close()
+        if con:
+            con.close()
+                
 
 if __name__ == "__main__":
     app.run(port=5000, debug=True)

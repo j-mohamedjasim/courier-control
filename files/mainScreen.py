@@ -10,6 +10,7 @@ import re
 from datetime import datetime, timedelta
 from contextlib import ExitStack
 import json
+import threading
 
 today = datetime.now().date()
 
@@ -1198,6 +1199,81 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
             except requests.exceptions.RequestException as e:
                 messagebox.showerror("Error", f"Error retrieving driver details: {e}", icon="error")
 
+        get_csp()
+
+        def search_all_drivers():
+            get_company = company_select_var.get()
+            try:
+                response = requests.post(
+                    "https://courier-control.onrender.com/insert_drivers_treeview2",
+                    data={
+                        "csp": company,
+                        "company": get_company,
+                    },
+                )
+
+                response.raise_for_status()
+                if response.status_code == 400:
+                    messagebox.showerror("Error", "No data transmitted to the server.")
+                    return
+                elif response.status_code == 404:
+                    messagebox.showerror("Error", "No data available for the searching criteria")
+                    return
+                elif response.status_code == 500:
+                    messagebox.showerror("Database Error", "Error while processing your data. Please try again.")
+                    return
+                elif response.status_code == 200:
+                    data = response.json()
+
+                    drivers = data.get("drivers", [])
+
+                    for item in treeview2.get_children():
+                        treeview2.delete(item)
+
+                    for driver in drivers:
+                        treeview2.insert("", "end",iid=str(driver["id"]),
+                                         values=(
+                                             driver["first_name"],
+                                             driver["last_name"],
+                                             driver["work_address"],
+                                             driver["stop"],
+                                             driver["wages"],
+                                             driver["bonus"],
+                                             driver["deduction"],
+                                             driver["status"]
+                                         ))
+            except requests.exceptions.RequestException as e:
+                messagebox.showerror("Error", f"Error retrieving drivers: {e}", icon="error")
+            except (ValueError, KeyboardInterrupt) as e:
+                messagebox.showerror("Error", f"Invalid driver data received: {e}", icon="error")
+
+        def search_drivers_in_thread():
+            threading.Thread(target=search_all_drivers, daemon=True).start()
+                    
+
+        def remove_drivers():
+            selections = treeview2.selection()
+
+            if selections:
+                caseId = selections[0]
+
+                response = requests.post(
+                    "https://courier-control.onrender.com/remove_driver",
+                    data={
+                        "id": caseId,
+                    },
+                )
+                response.raise_for_status()
+
+                if response.status_code == 200:
+                    messagebox.showinfo("Success", f"The driver has been removed successfully.")
+
+                    treeview2.delete(caseId)
+
+                elif response.status_code == 400:
+                    messagebox.showinfo("Error", "The data is not transmitted to the server.")
+                    return
+
         search_frame = ct.CTkScrollableFrame(frame2, label_text='Search', height=70)
         search_frame.pack(side='top', padx=5, pady=5, expand=True, fill='both')
         search_frame._scrollbar.grid_remove()
@@ -1206,8 +1282,14 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
         company_select = ct.CTkComboBox(search_frame, values=[], variable=company_select_var)
         company_select.grid(row=0, column=0, padx=(10,0), pady=(10,0), sticky='w')
 
-        search_button = ct.CTkButton(search_frame, text="Search", cursor='hand2')
+        search_button = ct.CTkButton(search_frame, text="Search", cursor='hand2', command=search_drivers_in_thread)
         search_button.grid(row=0, column=1, padx=(10,0), pady=(10,0), sticky='w')
+
+        plan_button = ct.CTkButton(search_frame, text='Plan', command=plan_toplevel)
+        plan_button.grid(row=0, column=2, padx=(10,0), pady=(10,0), sticky='w')
+
+        delete_driver = ct.CTkButton(search_frame, text='Remove Driver', command=remove_drivers)
+        delete_driver.grid(row=0, column=3, padx=(10,0), pady=(10,0), sticky='w')
 
         detail_treeview = ct.CTkFrame(frame2)
         detail_treeview.pack(side='top', padx=5, pady=5, expand=True, fill='both')
@@ -1251,9 +1333,6 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
         treeview2.column('bonus', width=50)
         treeview2.column('deduction', width=90)
         treeview2.column('status', width=60)
-
-        plan_button = ct.CTkButton(detail_treeview, text='Plan', command=plan_toplevel)
-        plan_button.pack(side='right', padx=50, pady=10)
 
 
     img_path = resource_path('pics/dashboard.PNG')
