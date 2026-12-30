@@ -515,7 +515,7 @@ def req_driver_workdetails():
 
         details = c.fetchall()
 
-        c.execute("SELECT DISTINCT date FROM planning WHERE csp=%s")
+        c.execute("""SELECT DISTINCT date FROM planning WHERE csp_company = %s ORDER BY date DESC""",(csp,))
 
         distinct_date = c.fetchall()
 
