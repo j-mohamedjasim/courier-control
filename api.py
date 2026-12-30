@@ -531,16 +531,15 @@ def req_driver_workdetails():
                 if company not in comp:
                     comp.append(company)
 
-        if distinct_date:
-            date_list = [row[0].strftime("%Y-%m-%d") for row in distinct_date]
+        date_list = [row[0].strftime("%Y-%m-%d") for row in distinct_date if row[0] is not None]
 
-            return jsonify({"full_names": full_names, "work_address": work_addresses, "date": date_list, "company": comp}), 200
+        return jsonify({"full_names": full_names, "work_address": work_addresses, "date": date_list, "company": comp}), 200
 
     except Exception as e:
         if con:
             con.rollback()
-            app.logger.exception("Database error while processing getting the req_dvr_work")
-            return jsonify({"status": "error"}), 500
+        app.logger.exception("Database error while processing getting the req_dvr_work")
+        return jsonify({"status": "error"}), 500
     finally:
         if c:
             c.close()
