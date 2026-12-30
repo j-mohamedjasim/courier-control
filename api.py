@@ -657,7 +657,7 @@ def create_plan_from_today_tomorrow():
 
 #create plan between custom dates
 @app.route("/plan_custom_dates", methods={"POST"})
-def create_plan_from_today_tomorrow():
+def planning_custom_dates():
     today = datetime.now().date()
     today_date = today.strftime("%Y-%m-%d")
 
