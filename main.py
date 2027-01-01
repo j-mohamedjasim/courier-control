@@ -117,6 +117,6 @@ def show_login_screen():
     create_account.bind("<Button-1>", lambda event: setupAccount(show_login_screen, event))
 
 #show_login_screen()
-main_screen(root, "goBack", email="j@jasim.com", username="jasim", company="FedEx", name="Jasim", job_title="Manager", subscription="One Time")
+main_screen(root, "goBack", email="j@jasim.com", username="jasim", company="Onemail", name="Jasim", job_title="Manager", subscription="One Time")
 
 root.mainloop()

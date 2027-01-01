@@ -7,6 +7,8 @@ from psycopg2.extras import Json
 from werkzeug.utils import secure_filename
 import json
 from decimal import Decimal
+from flask import send_file
+from io import BytesIO
 
 def todayDate():
     today = datetime.today()
@@ -810,12 +812,12 @@ def insert_drivers_treeview2():
                 amount = 0.00
                 bonus_amount = 0.00
 
-                if payment_type.title() == 'Day Rate':
+                if (payment_type or "").title() == 'Day Rate':
                     amount = float(day_price or 0)
-                elif payment_type.title() == 'Stop Rate':
-                    if stop_price.title() == 'Standard':
+                elif (payment_type or "").title() == 'Stop Rate':
+                    if (stop_price or "").title() == 'Standard':
                         amount = float(standard_price or 0)
-                    elif stop_price.title() == 'Variable':
+                    elif (stop_price or "").title() == 'Variable':
                         amount = float(variable_price_from or 0)
 
                 if bonus == '1' and bonus_after_stop == '1':
@@ -872,6 +874,298 @@ def insert_drivers_treeview2():
             c.close()
         if con:
             con.close()
+
+#get files to download
+@app.route("/download_driver_document", methods=["POST"])
+def download_documents():
+    driver_id = request.form.get("driver_id")
+    slot = request.form.get("slot")
+
+    if not driver_id or slot in ("1", "2", "3", "4"):
+        return jsonify({"status": "error", "message": "Invalid request"}), 400
+
+    con = None
+    c = None
+
+    column = f"file_{slot}_doc"
+
+    try:
+        con = get_db()
+        c = con.cursor()
+        c.execute(f"SELECT {column} FROM driver_list WHERE id = %s",(driver_id,))
+
+        row = c.fetchone()
+
+        if not row or row[0] is None:
+            return jsonify({"status": "error", "message": "Document not found"}), 404
+
+        file_bytes = bytes(row[0])
+
+        return send_file(BytesIO(file_bytes), as_attachment=True, download_name=f"driver_{driver_id}_document_{slot}.bin", mimetype="application/octet-stream")
+    except Exception:
+        app.logger.exception("Error downloading driver document")
+
+        return jsonify({"status": "error"}), 500
+    finally:
+        if c:
+            c.close()
+        if con:
+            con.close()
+
+#get driver details to show in toplevel from treeview for driver info changes.
+@app.route("/get_driver_details", methods=["POST"])
+def get_driver_details():
+    driver_id = request.form.get("id")
+
+    if not driver_id:
+        return jsonify({"status": "error"}), 400
+    
+    con = None
+    c = None
+
+    try:
+        con = get_db()
+        c = con.cursor()
+        c.execute("SELECT payment_type, stop_price, standard_price, variable_stop_from, variable_price_from, variable_stop_to, variable_price_to, day_price, bonus, bonus_after_stop, stop_no, bonus_price, deduction, first_name, last_name, address_1, address_2, contact_no, city, postcode, email, dbs_check, driver_license, license_expire_date, date_of_birth, bank_name, name, account_no, sort_code, ref, education, university, date_graduated, e_full_name_1, e_full_address_1, e_contact_1, e_relation_1, e_full_name_2, e_full_address_2, e_contact_2, e_relation_2, file_1, file_1_doc, file_2, file_2_doc, file_3, file_3_doc, file_4, file_4_doc, status FROM driver_list WHERE id=%s",(driver_id,))
+
+        d_details = c.fetchone()
+
+        documents = {}
+
+        if d_details is None:
+            return jsonify({"status": "error", "message": "Driver not found"}), 404
+
+        if d_details:
+            for i in range(4):
+                document_type = d_details[41 + (i * 2)]
+                document_file = d_details[42 + (i * 2)]
+
+                if document_file is not None:
+                    documents[f"doc_{i + 1}"] = {
+                        "document_type": document_type,
+                        "available": True
+                    }
+        deduction = d_details[12] or []
+
+        if isinstance(deduction, str):
+            deduction = json.loads(deduction)
+
+        c.execute("SELECT stop_complete, stop_return, wage, dispute FROM planning WHERE driver_id=%s",(driver_id))
+
+        total_calc = c.fetchall()
+
+        total_stop = 0
+        total_return = 0
+        total_wage = 0.00
+        total_dispute = 0
+        score = 0
+
+        if total_calc:
+            for complete, uncomplete, wage, dispute in total_calc:
+                if complete:
+                    total_stop += int(complete)
+                if uncomplete:
+                    total_return += int(uncomplete)
+                if wage:
+                    total_wage += float(wage)
+                if dispute:
+                    total_dispute += int(dispute)
+            if total_stop > 0:
+                score = ((total_stop - total_return - total_dispute) / total_stop) * 5
+                score = max(0, min(5, score))
+                score = round(score)
+            else:
+                score = 0
+
+        return jsonify({"status": "success",
+                        "payment_type": d_details[0],
+                        "stop_rate_type": d_details[1],
+                        "standard_rate": d_details[2],
+                        "variable_stop_from": d_details[3],
+                        "variable_price_from": d_details[4],
+                        "variable_stop_to": d_details[5],
+                        "variable_price_to": d_details[6],
+                        "day_rate": d_details[7],
+                        "bonus": d_details[8],
+                        "bonus_after_stop": d_details[9],
+                        "stop_no": d_details[10],
+                        "bonus_price": d_details[11],
+                        "deduction": deduction,
+                        "first_name": d_details[13],
+                        "last_name": d_details[14],
+                        "address_1": d_details[15],
+                        "address_2": d_details[16],
+                        "contact_no": d_details[17],
+                        "city": d_details[18],
+                        "postcode": d_details[19],
+                        "email": d_details[20],
+                        "dbs_check": d_details[21],
+                        "driver_license": d_details[22],
+                        "expire_date": d_details[23],
+                        "date_of_birth": d_details[24],
+                        "bank_name": d_details[25],
+                        "name": d_details[26],
+                        "account_no": d_details[27],
+                        "sort_code": d_details[28],
+                        "ref": d_details[29],
+                        "education": d_details[30],
+                        "university": d_details[31],
+                        "date_graduated": d_details[32],
+                        "e_ful_name_1": d_details[33],
+                        "e_full_address": d_details[34],
+                        "e_contact_1": d_details[35],
+                        "e_relation_1": d_details[36],
+                        "e_full_name_2": d_details[37],
+                        "e_full_address_2": d_details[38],
+                        "e_contact_2": d_details[39],
+                        "e_relation_2": d_details[40],
+                        "status": d_details[49],
+                        "score": score,
+                        "total_stops": total_stop,
+                        "total_paid": f"£{total_wage}",
+                        "total_return": total_return,
+                        "total_dispute": total_dispute,
+                        "documents": documents}), 200
+    except Exception:
+        app.logger.exception("Database Error")
+        if con:
+            con.rollback()
+        return jsonify({"status": "error"}), 500
+    finally:
+        if c:
+            c.close()
+        if con:
+            con.close()
+
+@app.route("/update_driver", methods=["POST"])
+def update_driver():
+    try:
+        #driver personal information
+        ids = request.form.get("driver_id")
+        first_name = request.form.get("first_name")
+        last_name = request.form.get("last_name")
+        address_1 = request.form.get("address_1")
+        address_2 = request.form.get("address_2")
+        contact_no = request.form.get("contact_no")
+        city_address = request.form.get("city_address")
+        postcode_address = request.form.get("postcode_address")
+        email_address = request.form.get("email_address")
+
+        #driver documnent information
+        dbs_check = request.form.get("dbs_check")
+        driving_license = request.form.get("driving_licence")
+        license_expire_date = request.form.get("licence_expire_date")
+        date_of_birth = request.form.get("date_of_birth")
+
+        #payment information
+        payment_type = request.form.get("payment_type")
+        stop_price = request.form.get("stop_price")
+        standard_price = request.form.get("standard_price")
+
+        variable_stop_from = request.form.get("variable_stop_from")
+        variable_price_from = request.form.get("variable_price_from")
+        variable_stop_to = request.form.get("variable_stop_to")
+        variable_price_to = request.form.get("variable_price_to")
+
+        day_price = request.form.get("day_price")
+
+        #bank information
+        bank = request.form.get("bank")
+        name = request.form.get("name")
+        account = request.form.get("account")
+        bank_sort_code = request.form.get("bank_sort_code")
+        ref = request.form.get("ref")
+
+        #bonus information
+        bonus = request.form.get("bonus")
+        bonus_after_stop = request.form.get("bonus_after_stop")
+        stop_no = request.form.get("stop_no")
+        bonus_price = request.form.get("bonus_price")
+
+        #education information
+        completed_education = request.form.get("completed_education")
+        university = request.form.get("university")
+        date_graduated = request.form.get("date_graduated")
+
+        #emergency contact information 1
+        full_name_1 = request.form.get("full_name_1")
+        full_address_1 = request.form.get("full_address_1")
+        contact_1 = request.form.get("contact_1")
+        relation_1 = request.form.get("relation_1")
+
+        #emergency contact information 2
+        full_name_2 = request.form.get("full_name_2")
+        full_address_2 = request.form.get("full_address_2")
+        contact_2 = request.form.get("contact_2")
+        relation_2 = request.form.get("relation_2")
+
+        #deduction information
+        tree_data = json.loads(request.form.get("tree_data", "[]"))
+
+        #driver status
+        driver_status = request.form.get("status")
+
+        #documents
+        uploaded_files = request.files
+
+        c = None
+        con = None
+
+        try:
+            con = get_db()
+            c = con.cursor()
+            c.execute("""UPDATE driver_list SET first_name=%s, last_name=%s, address_1=%s, address_2=%s, contact_no=%s, city=%s, postcode=%s, email=%s, dbs_check=%s, driving_license=%s, license_expire_date=%s, date_of_birth=%s, payment_type=%s, stop_price=%s, standard_price=%s, variable_stop_from=%s, variable_price_from=%s, variable_stop_to=%s, variable_price_to=%s, day_price=%s, bank_name=%s, name=%s, account_no=%s, sort_code=%s, ref=%s, bonus=%s, bonus_after_stop=%s, stop_no=%s, bonus_price=%s, education=%s, university=%s, date_graduated=%s, e_full_name_1=%s, e_full_address_1=%s, e_contact_1=%s, e_relation_1=%s, e_full_name_2=%s, e_full_address_2=%s, e_contact_2=%s, e_relation_2=%s, deduction=%s, status=%s, changes_datetime=NOW() WHERE id=%s""",(first_name, last_name, address_1, address_2, contact_no, city_address, postcode_address, email_address, dbs_check, driving_license, license_expire_date, date_of_birth, payment_type, stop_price, standard_price, variable_stop_from, variable_price_from, variable_stop_to, variable_price_to, day_price, bank, name, account, bank_sort_code, ref, bonus, bonus_after_stop, stop_no, bonus_price, completed_education, university, date_graduated, full_name_1, full_address_1, contact_1, relation_1, full_name_2, full_address_2, contact_2, relation_2, Json(tree_data), driver_status, ids),)
+
+            driver_id = c.fetchone()[0]
+
+            file_data = {}
+
+            for i in range(1, 5):
+                slot_key = f"file_{i}"
+
+                file = uploaded_files.get(slot_key)
+
+                document_type = request.form.get(f"doc_{i}_type")
+                if file and file.filename:
+                    file_data[f"file_{i}"] = document_type
+                    file_data[f"file_{i}_doc"] = psycopg2.Binary(file.read())
+                else:
+                    file_data[f"file_{i}"] = None
+                    file_data[f"file_{i}_doc"] = None
+
+            i = 1
+
+            for slot_key, file in uploaded_files.items():
+                if not file or not file.filename:
+                    continue
+
+                if i > 4:
+                    break
+
+                file_data[f"file_{i}"] = slot_key
+                file_data[f"file_{i}_doc"] = psycopg2.Binary(file.read())
+
+                i += 1
+
+            c.execute("""UPDATE driver_list SET file_1 = %s, file_1_doc = %s, file_2 = %s, file_2_doc = %s, file_3 = %s, file_3_doc = %s, file_4 = %s, file_4_doc = %s WHERE id = %s""",(file_data["file_1"], file_data["file_1_doc"], file_data["file_2"], file_data["file_2_doc"], file_data["file_3"], file_data["file_3_doc"], file_data["file_4"], file_data["file_4_doc"], driver_id),)
+
+            con.commit()
+            return jsonify({"status": "success", "message": "Driver information processed successfully"}), 200
+        except Exception as e:
+            if con:
+                con.rollback()
+            app.logger.exception("Database error while processing driver submission")
+            return jsonify({"status": "error", "message": str(e)}), 500
+        finally:
+            if c:
+                c.close()
+            if con:
+                con.close()
+
+    except Exception:
+        app.logger.exception("Failed to process driver submission")
+
+        return jsonify({"status": "error", "message": "unable to process driver information"}), 500
                 
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@ import threading
 today = datetime.now().date()
 
 documents = ['Payslip', 'Driving License', 'Birth Certificate', 'Proof Of Address']
+driver_status_list = ['Active', 'Sacked', 'Suspended', 'LTS', 'Sick']
 
 next_15_days = [(datetime.now() + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(15)]
 
@@ -82,14 +83,22 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
             dash_label.configure(fg_color="black")
             driver_label.configure(fg_color="transparent")
             data_label.configure(fg_color="transparent")
+            vehicle_label.configure(fg_color="transparent")
         elif activeWidget == "add driver":
             driver_label.configure(fg_color="black")
             data_label.configure(fg_color="transparent")
             dash_label.configure(fg_color="transparent")
+            vehicle_label.configure(fg_color="transparent")
         elif activeWidget == "add data":
             data_label.configure(fg_color="black")
             driver_label.configure(fg_color="transparent")
             dash_label.configure(fg_color="transparent")
+            vehicle_label.configure(fg_color="transparent")
+        elif activeWidget == "vehicle":
+            data_label.configure(fg_color="transparent")
+            driver_label.configure(fg_color="transparent")
+            dash_label.configure(fg_color="transparent")
+            vehicle_label.configure(fg_color="black")
 
     for widget in root.winfo_children():
         widget.grid_remove()
@@ -902,7 +911,7 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
         def plan_toplevel():
             plan = ct.CTkToplevel(root)
             plan.title('Driver Plan')
-            plan.geometry('1100x200')
+            plan.geometry('1400x200')
             plan.transient(root)
             plan.grab_set()
             plan.focus_set()
@@ -930,8 +939,6 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
 
                 except requests.exceptions.RequestException as e:
                     messagebox.showerror("Error", f"Error retrieving driver details: {e}", icon="error")
-
-            get_company_workdetails()
 
             def get_today_from_yesterday():
                 day_name = today.strftime("%A")
@@ -1148,7 +1155,7 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
             today_plan.grid(row=0, column=0, padx=10, pady=10)
 
             tomorrow_plan = ct.CTkButton(plan, text='Plan Tomorrow From Today', command=tomorrow_plan_from_today)
-            tomorrow_plan.grid(row=0, column=1, padx=10, pady=10)
+            tomorrow_plan.grid(row=0, column=1, padx=10, pady=10, sticky='w')
 
             today_from_var = ct.StringVar(value='Plan From This Date')
             today_from = ct.CTkComboBox(plan, values=[], variable=today_from_var, state='readonly', width=190)
@@ -1156,28 +1163,27 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
 
             to_var = ct.StringVar(value='To This Date')
             to_anotherday = ct.CTkComboBox(plan, values=next_15_days, variable=to_var, state='readonly', width=190)
-            to_anotherday.grid(row=1, column=1, padx=10, pady=10)
+            to_anotherday.grid(row=1, column=1, padx=10, pady=10, sticky='w')
 
             plan_button = ct.CTkButton(plan, text="Create Plan", command=create_plan_custom_dates)
-            plan_button.grid(row=1, column=2, padx=10, pady=10)
-
-            frame_plan = ct.CTkFrame(plan, height=20)
-            frame_plan.pack(side='top', expand=True, fill='both')
+            plan_button.grid(row=1, column=1, padx=10, pady=10, sticky='e')
 
             date_work_var = ct.StringVar(value='Select Date Of Work')
-            date_work = ct.CTkComboBox(frame_plan, values=next_15_days, variable=date_work_var, state='readonly', width=210)
-            date_work.grid(row=0, column=0, padx=10, pady=10, sticky='w')
+            date_work = ct.CTkComboBox(plan, values=next_15_days, variable=date_work_var, state='readonly', width=210)
+            date_work.grid(row=2, column=0, padx=10, pady=10, sticky='w')
 
             person_work_var = ct.StringVar(value='Select Driver')
-            person_work = ct.CTkComboBox(frame_plan, values=[], variable=person_work_var, state='readonly', width=550)
-            person_work.grid(row=0, column=1, padx=10, pady=10, sticky='w')
+            person_work = ct.CTkComboBox(plan, values=[], variable=person_work_var, state='readonly', width=550)
+            person_work.grid(row=2, column=1, padx=10, pady=10, sticky='w')
 
             work_address_top = ct.StringVar(value='Select Work Address')
-            work_address = ct.CTkComboBox(frame_plan, values=[], variable=work_address_top, state='readonly', width=550)
-            work_address.grid(row=1, column=1, padx=10, pady=10, sticky='w')
+            work_address = ct.CTkComboBox(plan, values=[], variable=work_address_top, state='readonly', width=550)
+            work_address.grid(row=2, column=2, padx=10, pady=10, sticky='w')
 
-            insert_person = ct.CTkButton(frame_plan, text='Insert', command=add_individual_driver)
-            insert_person.grid(row=0, column=2, padx=10, pady=10, sticky='w', rowspan=2)
+            insert_person = ct.CTkButton(plan, text='Insert', command=add_individual_driver)
+            insert_person.grid(row=3, column=2, padx=10, pady=10, sticky='e')
+
+            get_company_workdetails()
 
         def get_csp():
             try:
@@ -1198,8 +1204,6 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
 
             except requests.exceptions.RequestException as e:
                 messagebox.showerror("Error", f"Error retrieving driver details: {e}", icon="error")
-
-        get_csp()
 
         def search_all_drivers():
             get_company = company_select_var.get()
@@ -1277,12 +1281,1090 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
                     messagebox.showinfo("Error", "The data is not transmitted to the server.")
                     return
 
+        def driver_full_detail(event=None):
+            selected = treeview2.selection()
+            if selected:
+                caseID = selected[0]
+            else:
+                return
+            full_detail = ct.CTkToplevel(root)
+            full_detail.title("Driver Full Details")
+            full_detail.geometry("900x900")
+            full_detail.grab_set()
+            full_detail.transient(root)
+            full_detail.focus_set()
+
+            def search_driver_details():
+                ids = driver_id.get().strip()
+
+                try:
+                    num_id = int(ids)
+                except ValueError as e:
+                    messagebox.showerror("Error", f"Please enter driver ID number\n\n{e}")
+                    return
+                try:
+                    response = requests.post(
+                        "https://courier-control.onrender.com/get_driver_details",
+                        data = {"id": num_id},
+                        timeout=60,
+                    )
+
+                    response.raise_for_status()
+                    if response.status_code == 200:
+                        data = response.json()
+
+                        payment_type = data.get("payment_type")
+                        if payment_type == "Stop Rate":
+                            stop_rate_type = data.get("stop_rate_type")
+                            if stop_rate_type == "Standard":
+                                stop_rate.set(stop_rate_type)
+                                get_standard_rate = data.get("standard_rate")
+                                standard_rate.delete(0, 'end')
+                                standard_rate.insert(0, get_standard_rate)
+                            elif stop_rate_type == "Variable":
+                                v_stop_from = data.get("variable_stop_from")
+                                v_price_from = data.get("variable_price_from")
+                                v_stop_to = data.get("variable_stop_to")
+                                v_price_to = data.get("variable_price_to")
+
+                                variable_rate_from.delete(0, "end")
+                                variable_rate_price.delete(0, "end")
+                                after_variable.delete(0, "end")
+                                after_variable_price.delete(0, "end")
+                                variable_rate_from.insert(0, v_stop_from)
+                                variable_rate_price.insert(0, v_price_from)
+                                after_variable.insert(0, v_stop_to)
+                                after_variable.insert(0, v_price_to)
+                        elif payment_type == "Day Rate":
+                            day_rate = data.get("day_rate")
+                            other_rate.delete(0, "end")
+                            other_rate.insert(0, day_rate)
+
+                        payment_def()
+                        payment_detail_def()
+
+                        bonus_intVar = data.get("bonus")
+                        if bonus_intVar == "1":
+                            auto_bonus.set(1)
+                            get_bonus_amount = data.get("bonus_price")
+                            bonus_amount.delete(0, "end")
+                            bonus_amount.insert(0, get_bonus_amount)
+                            after_bonus_stop = data.get("bonus_after_stop")
+                            if after_bonus_stop == "1":
+                                get_no_stop = data.get("stop_no")
+                                no_stop.delete(0, "end")
+                                no_stop.insert(0, get_no_stop)
+                            else:
+                                after_stop.set(0)
+                        else:
+                            auto_bonus.set(0)
+                            bonus_amount.delete(0, "end")
+                            no_stop.delete(0, "end")
+                        
+                        auto_bonus_toggle()
+                        after_stop_toggle()
+
+                        get_deduction = data.get("deduction", [])
+                        if get_deduction:
+                            for item in treeview3.get_children():
+                                treeview3.delete(item)
+                            for item in deduction:
+                                deduction_type = item.get("deduction_type", "")
+                                amount = item.get("amount", "0.00")
+
+                                treeview3.insert("", "end", values=(deduction_type, amount))
+
+                        f_name = data.get("first_name")
+                        if f_name:
+                            fName.delete(0, "end")
+                            fName.insert(0, f_name)
+                        l_name = data.get("last_name")
+                        if l_name:
+                            lName.delete(0, "end")
+                            lName.insert(0, l_name)
+                        address_1 = data.get("address_1")
+                        if address_1:
+                            address1.delete(0, "end")
+                            address1.insert(0, address_1)
+                        address_2 = data.get("address_2")
+                        if address_2:
+                            address2.delete(0, "end")
+                            address2.insert(0, address_2)
+                        contact_no = data.get("contact_no")
+                        if contact_no:
+                            contact.delete(0, "end")
+                            contact.insert(0, contact_no)
+                        city_add = data.get("city")
+                        if city_add:
+                            city.delete(0, "end")
+                            city.insert(0, city_add)
+                        post_code = data.get("postcode")
+                        if post_code:
+                            postcode.delete(0, "end")
+                            postcode.insert(0, post_code)
+                        email_add = data.get("email")
+                        if email_add:
+                            email.delete(0, "end")
+                            email.insert(0, email_add)
+
+                        dbs = data.get("dbs_check")
+                        if dbs:
+                            dbsChecks.set(dbs)
+
+                        driving_licence = data.get("driver_license")
+                        if driving_licence:
+                            licence_no.delete(0, "end")
+                            licence_no.insert(0, driving_licence)
+                        driving_expire_date = data.get("expire_date")
+                        if driving_expire_date:
+                            expire_date.delete(0, "end")
+                            expire_date.insert(0, driving_expire_date)
+                        driver_dob = data.get("date_of_birth")
+                        if driver_dob:
+                            dob.delete(0, "end")
+                            dob.insert(0, driver_dob)
+
+                        name_of_bank = data.get("bank_name")
+                        if name_of_bank:
+                            bank_name.delete(0, "end")
+                            bank_name.insert(0, name_of_bank)
+                        name = data.get("name")
+                        if name:
+                            full_name.delete(0, "end")
+                            full_name.insert(0, name)
+                        acc_no = data.get("account_no")
+                        if acc_no:
+                            account_no.delete(0, "end")
+                            account_no.insert(0, acc_no)
+                        bank_sort_code = data.get("sort_code")
+                        if bank_sort_code:
+                            sort_code.delete(0, "end")
+                            sort_code.insert(0, bank_sort_code)
+                        ref = data.get("ref")
+                        if ref:
+                            reference.delete(0, "end")
+                            reference.insert(0, ref)
+
+                        level_of_education = data.get("education")
+                        if level_of_education:
+                            education_level.delete(0, "end")
+                            education_level.insert(0, level_of_education)
+                        name_of_uni = data.get("university")
+                        if name_of_uni:
+                            college.delete(0, "end")
+                            college.insert(0, name_of_uni)
+                        graduation = data.get("date_graduated")
+                        if graduation:
+                            graduation_date.delete(0, "end")
+                            graduation_date.insert(0, graduation)
+
+                        e_full_name_1 = data.get("e_full_name_1")
+                        if e_full_name_1:
+                            full_name1.delete(0, "end")
+                            full_name1.insert(0, e_full_name_1)
+                        e_full_address_1 = data.get("e_full_address_1")
+                        if e_full_address_1:
+                            full_address1.delete(0, "end")
+                            full_address1.insert(0, e_full_address_1)
+                        e_phone_1 = data.get("e_contact_1")
+                        if e_phone_1:
+                            phone1.delete(0, "end")
+                            phone1.insert(0, e_phone_1)
+                        e_relation_1 = data.get("e_relation_1")
+                        if e_relation_1:
+                            relationship1.delete(0, "end")
+                            relationship1.insert(0, e_relation_1)
+                        e_full_name_2 = data.get("e_full_name_2")
+                        if e_full_name_2:
+                            full_name2.delete(0, "end")
+                            full_name2.insert(0, e_full_name_2)
+                        e_full_address_2 = data.get("e_full_address_2")
+                        if e_full_address_2:
+                            full_address2.delete(0, "end")
+                            full_address2.insert(0, e_full_address_2)
+                        e_contact_2 = data.get("e_contact_2")
+                        if e_contact_2:
+                            phone2.delete(0, "end")
+                            phone2.insert(0, e_contact_2)
+                        e_relation_2 = data.get("e_relation_2")
+                        if e_relation_2:
+                            relationship2.delete(0, "end")
+                            relationship2.insert(0, e_relation_2)
+
+                        docs = data.get("documents", {})
+
+                        stored_docs.clear()
+                        stored_docs.update(docs)
+
+                        for slot_key, var, entry in doc_rows:
+                            document = stored_docs.get(slot_key)
+                            if document:
+                                var.set(document["document_type"])
+                                entry.delete(0, "end")
+                                entry.insert(0, "Document Available")
+
+                        get_driver_status = data.get("status")
+                        if get_driver_status:
+                            driver_status.set(get_driver_status)
+                        get_driver_score = data.get("score")
+                        if get_driver_score:
+                            if int(get_driver_score) <= 2:
+                                driver_score_lbl.configure(text_color='red')
+                            elif int(get_driver_score) <= 3:
+                                driver_score_lbl.configure(text_color='#FF8C00')
+                            else:
+                                driver_score_lbl.configure(text_color='green')
+                            driver_score.set(int(get_driver_score))
+
+                        get_total_stops = data.get("total_stops")
+                        if get_total_stops:
+                            total_stop.delete(0, "end")
+                            total_stop.insert(0, get_total_stops)
+
+                        get_total_paid = data.get("total_paid")
+                        if get_total_paid:
+                            total_paid.delete(0, "end")
+                            total_paid.insert(0, get_total_paid)
+
+                        get_total_return = data.get("total_return")
+
+                        if get_total_stops and get_total_return:
+                            percent_calc = int(get_total_return) / int(get_total_stops) * 100
+
+                            if percent_calc <= 2:
+                                total_returns_lbl.configure(text_color='green')
+                            elif percent_calc <= 10:
+                                total_returns_lbl.configure(text_color='#FF8C00')
+                            else:
+                                total_returns_lbl.configure(text_color='red')
+                            total_returns.set(int(get_total_return))
+
+                        get_total_dispute = data.get("total_dispute")
+
+                        if get_total_stops and get_total_dispute:
+                            dispute_percent = int(get_total_dispute) / int(get_total_stops) * 100
+
+                            if dispute_percent <= 1:
+                                total_disputes_lbl.configure(text_color='green')
+                            elif dispute_percent <= 3:
+                                total_disputes_lbl.configure(text_color='#FF8C00')
+                            else:
+                                total_disputes_lbl.configure(text_color='red')
+                            total_disputes.set(int(get_total_dispute))
+
+                        update_button.configure(state='normal')
+
+                    elif response.status_code == 500:
+                        messagebox.showerror("Error", "Internal server error", icon="error")
+                    elif response.status_code == 400:
+                        messagebox.showerror("Error", "No data transmitted to the server", icon="error")
+                except requests.exceptions.RequestException as e:
+                    messagebox.showerror("Error", f"Unable to process the info requested: {e}", icon="error")
+
+            def download_documents(slot_key):
+                ids = driver_id.get().strip()
+                try:
+                    num_id = int(ids)
+                except ValueError as e:
+                    messagebox.showerror("Error", f"Please enter driver ID number\n\n{e}")
+                    return
+                
+                if slot_key not in stored_docs:
+                    messagebox.showerror("Error", "No stored document available", icon="error")
+                    return
+                
+                slot = slot_key.split("_")[1]
+
+                try:
+                    response = requests.post(
+                        "https://courier-control.onrender.com/download_driver_document",
+                        data={
+                            "driver_id": num_id,
+                            "slot": slot,
+                        },
+                        timeout=60,
+                    )
+                    response.raise_for_status()
+                    save_path = filedialog.asksaveasfilename(
+                        title="Save Document",
+                        defaultextension=".bin",
+                        initialfile=f"driver_{num_id}_document_{slot}.bin"
+                    )
+
+                    if not save_path:
+                        return
+
+                    with open(save_path, "wb") as file:
+                        file.write(response.content)
+                    
+                    messagebox.showinfo("Success", "Document downloaded successfully", icon="info")
+                except requests.exceptions.RequestException as e:
+                    messagebox.showerror("Error", f"Unable to download document: {e}")
+            
+            def update_form_func():
+                ids = driver_id.get().strip()
+                first_name = fName.get().strip().title()
+                if first_name == '':
+                    messagebox_error('First Name')
+                    fName.focus_set()
+                    return
+                last_name = lName.get().strip().title()
+                if last_name == '':
+                    messagebox_error('Last Name')
+                    lName.focus_set()
+                address_1 = address1.get().strip().title()
+                address_2 = address2.get().strip().title()
+                if not address_1 and not address_2:
+                    messagebox_error('Address')
+                    if not address_1:
+                        address1.focus_set()
+                    elif not address_2:
+                        address2.focus_set()
+                    return
+                contact_no = contact.get().strip()
+                if len(contact_no) > 11 or len(contact_no) < 11:
+                    messagebox.showerror('Error', 'Please select valid contact number')
+                    contact.focus_set()
+                    return
+                city_address = city.get().strip().title()
+                if not city_address:
+                    messagebox_error('City')
+                    city.focus_set()
+                    return
+                postcode_address = postcode.get().strip().upper()
+                if not postcode_address:
+                    messagebox_error('Postcode')
+                    postcode.focus_set()
+                    return
+                email_address = email.get().strip().lower()
+                if not email_address:
+                    messagebox_error('Email')
+                    email.focus_set()
+                    return
+                dbs_check = dbsChecks.get()#default value as 'DBS Checks'
+                if dbs_check == 'DBS Checks':
+                    messagebox_error('Select DBS Check')
+                    dbsChecks.focus_set()
+                    return
+                driving_licence = licence_no.get().strip().upper()
+                if not driving_licence and len(driving_licence) != 11:
+                    messagebox.showerror('Error', 'Please enter valid driving licence')
+                    licence_no.focus_set()
+                    return
+                licence_expire_date = expire_date.get().strip()
+                date_check = is_valid_date(licence_expire_date)
+                if not licence_expire_date:
+                    messagebox_error('Licence Expire Date')
+                    expire_date.focus_set()
+                    return
+                if not date_check:
+                    messagebox.showerror('Error', 'Please enter date in correct format YYYY-MM-DD.')
+                    return
+                date_of_birth = dob.get().strip()
+                if not date_of_birth:
+                    messagebox.showerror('Error', 'Please enter date in correct format YYYY-MM-DD.')
+                    dob.focus_set()
+                    return
+                dob_check = is_valid_date(date_of_birth)
+                if not dob_check:
+                    messagebox.showerror('Error', 'Please enter date in correct format YYYY-MM-DD.')
+                    return
+                payment_type = payment.get()#default value as 'Payment Type'
+                if payment_type == 'Payment Type':
+                    messagebox_error('Payment type')
+                    payment.focus_set()
+                    return
+                stop_price = stop_rate.get()#default value as 'Stop Rate Type' if stop rate is selected from payment_type
+                standard_price = standard_rate.get().strip()#rate if standard is selected from stop_price
+                variable_stop_from = variable_rate_from.get().strip()#stop number from if variable is selected from stop_price
+                variable_price_from = variable_rate_price.get().strip()#price number from if variable is selected from stop_price
+                variable_stop_to = after_variable.get().strip()#stop number to if variable is selected from stop_price
+                variable_price_to = after_variable_price.get().strip()#price number to if variable is selected from stop_price
+                day_price = other_rate.get().strip()#price number if Day Rate is selected from payment_type
+                if payment_type == 'Stop Rate':
+                    if stop_price == 'Stop Rate Type':
+                        messagebox_error('Stop Rate')
+                        stop_rate.focus_set()
+                        return
+                    elif stop_price == 'Standard':
+                        if not standard_price:
+                            messagebox_error('The standard price')
+                            standard_rate.focus_set()
+                            return
+                    elif stop_price == 'Variable':
+                        if not variable_stop_from or not variable_price_from or not variable_stop_to or not variable_price_to:
+                            messagebox_error('Stop number and stop price')
+                            if not variable_stop_from:
+                                variable_rate_from.focus_set()
+                                return
+                            elif not variable_price_from:
+                                variable_rate_price.focus_set()
+                                return
+                            elif not variable_stop_to:
+                                after_variable.focus_set()
+                                return
+                            else:
+                                after_variable_price.focus_set()
+                                return
+                            
+                elif payment_type == 'Day Rate':
+                    if not day_price:
+                        messagebox_error('Day rate')
+                        return
+    
+                bank = bank_name.get().strip().title()
+                if not bank:
+                    messagebox_error('Bank Name')
+                    bank_name.focus_set()
+                    return
+                name = full_name.get().strip().title()
+                if not name:
+                    full_name.focus_set()
+                    return
+                account = account_no.get().strip()
+                if not account:
+                    account_no.focus_set()
+                    return
+                bank_sort_code = sort_code.get().strip()
+                if not bank_sort_code:
+                    sort_code.focus_set()
+                    return
+                ref = reference.get().strip()
+                bonus = auto_bonus_var.get()#check box. below will appear if intvar is 1
+                bonus_after_stop = after_stop_var.get()#check box. below will appear if intvar is 1
+                stop_no = no_stop.get().strip()#valid if above is 1
+                bonus_price = bonus_amount.get().strip()#valid if bonus checkbox is 1
+                if bonus == 1:
+                    if not bonus_price:
+                        messagebox_error('Bonus price')
+                        bonus_amount.focus_set()
+                        return
+                    if bonus_after_stop == 1:
+                        if not stop_no:
+                            messagebox_error('Bonus Stop')
+                            no_stop.focus_set()
+                            return
+                completed_education = education_level.get().strip()
+                university = college.get().strip()
+                date_graduated = graduation_date.get().strip()
+                full_name_1 = full_name1.get().strip().title()
+                if not full_name_1:
+                    messagebox_error('1st Emergency Contact Name')
+                    full_name1.focus_set()
+                    return
+                full_address_1 = full_address1.get().strip().title()
+                if not full_address_1:
+                    messagebox_error('1st Emergency Contact Address')
+                    full_address1.focus_set()
+                    return
+                contact_1 = phone1.get().strip()
+                if not contact_1 or len(contact_1) != 11:
+                    messagebox_error('1st Emergency Contact number')
+                    phone1.focus_set()
+                    return
+                relation_1 = relationship1.get().strip().title()
+                if not relation_1:
+                    messagebox_error('1st Emergency Contact Relationship')
+                    relationship1.focus_set()
+                    return
+                full_name_2 = full_name2.get().strip().title()
+                full_address_2 = full_address2.get().strip().title()
+                contact_2 = phone2.get().strip()
+                relation_2 = relationship2.get().strip().title()
+    
+                tree_data = []
+    
+                for item_id in treeview3.get_children():
+                    values = treeview3.item(item_id, 'values')
+                    tree_data.append({
+                        "deduction_type": values[0],
+                        "amount": values[1]
+                    })
+                
+                driver_status = driver_status_var.get()
+    
+                update_button.config(state='disabled')
+    
+                data = {
+                    "first_name": first_name,
+                    "last_name": last_name,
+                    "address_1": address_1,
+                    "address_2": address_2,
+                    "contact_no": contact_no,
+                    "city_address": city_address,
+                    "postcode_address": postcode_address,
+                    "email_address": email_address,
+                    "dbs_check": dbs_check,
+                    "driving_licence": driving_licence,
+                    "licence_expire_date": licence_expire_date,
+                    "date_of_birth": date_of_birth,
+                    "payment_type": payment_type,
+                    "stop_price": stop_price,
+                    "standard_price": standard_price,
+                    "variable_stop_from": variable_stop_from,
+                    "variable_price_from": variable_price_from,
+                    "variable_stop_to": variable_stop_to,
+                    "variable_price_to": variable_price_to,
+                    "day_price": day_price,
+                    "bank": bank,
+                    "name": name,
+                    "account": account,
+                    "bank_sort_code": bank_sort_code,
+                    "ref": ref,
+                    "bonus": str(bonus),
+                    "bonus_after_stop": str(bonus_after_stop),
+                    "stop_no": stop_no,
+                    "bonus_price": bonus_price,
+                    "completed_education": completed_education,
+                    "university": university,
+                    "date_graduated": date_graduated,
+                    "full_name_1": full_name_1,
+                    "full_address_1": full_address_1,
+                    "contact_1": contact_1,
+                    "relation_1": relation_1,
+                    "full_name_2": full_name_2,
+                    "full_address_2": full_address_2,
+                    "contact_2": contact_2,
+                    "relation_2": relation_2,
+                    "tree_data": json.dumps(tree_data),
+                    "driver_id": ids,
+                    "status": driver_status
+                }
+    
+                data["doc_1_type"] = doc_1_var.get()
+                data["doc_2_type"] = doc_2_var.get()
+                data["doc_3_type"] = doc_3_var.get()
+                data["doc_4_type"] = doc_4_var.get()
+    
+                with ExitStack() as stack:
+                    files = []
+    
+                    for slot_key, file_path in selected_docs.items():
+                        file = stack.enter_context(open(file_path, "rb"))
+    
+                        files.append((slot_key, (os.path.basename(file_path), file)))
+    
+                    response = requests.post(
+                        "https://courier-control.onrender.com/update_driver",
+                        data = data,
+                        files = files,
+                        timeout=60
+                    )
+    
+                    response.raise_for_status()
+    
+                    response_data = response.json()
+    
+                    if response_data.get("status") == "success":
+                        messagebox.showinfo("Success", response_data.get("message", "Driver information processed successfully"))
+                        full_detail.destroy()
+    
+                    elif response_data.get("status") == "error":
+                        messagebox.showerror("Error", response_data.get("message", "An error occurred while processing driver information. Please try again or contact app owner at j.mohamedjasim@outlook.com"))
+                        update_button.config(state='normal')
+                        return
+                    
+            first_frame = ct.CTkFrame(full_detail)
+            first_frame.pack(padx=10, pady=(10,5))
+
+            driver_id = ct.CTkEntry(first_frame, width=60, placeholder_text="Search the driver by ID")
+            driver_id.pack(side='left', padx=10, pady=10)
+            driver_id.bind("<Return>", search_driver_details)
+
+            update_button = ct.CTkButton(first_frame, text="Update Details", state='disabled', command=update_form_func)
+            update_button.pack(side='right', padx=30, pady=10)
+
+            stop_details = ct.CTkTabview(full_detail, width=850, height=850)
+            stop_details.pack(expand=True, fill="both", padx=10, pady=10)
+
+            stop_details.add("Wages")
+            stop_details.add("Personal")
+            stop_details.add("Driving License")
+            stop_details.add("Bank Details")
+            stop_details.add("Education")
+            stop_details.add("Emergency")
+            stop_details.add("Documents")
+            stop_details.add("Status")
+
+            stop_details.set("Wages")
+
+            wages = stop_details.tab("Wages")
+            personal = stop_details.tab("Personal")
+            driving_license = stop_details.tab("Driving License")
+            bank_details = stop_details.tab("Bank Details")
+            education_tab = stop_details.tab("Education")
+            emergency_tab = stop_details.tab("Emergency")
+            documents_tab = stop_details.tab("Documents")
+            status = stop_details.tab("Status")
+
+            #Payment details:
+            wages_scroll = ct.CTkScrollableFrame(wages, orientation="vertical")
+            wages_scroll.pack(side='top', padx=5, pady=5, expand=True, fill='both')
+
+            work_details = ct.CTkScrollableFrame(wages_scroll, label_text='Work Details')
+            work_details.pack(side='top', padx=5, pady=5, expand=True, fill='both')
+            work_details._scrollbar.grid_remove()
+    
+            def payment_def(selected_value=None):#apply logic to get the payment details
+                payment_type = selected_value if selected_value is not None else payment_var.get()
+    
+                if payment_type == 'Stop Rate':
+                    stop_rate.grid()
+                    other_rate.grid_remove()
+                else:
+                    stop_rate.grid_remove()
+                    variable_rate_from.grid_remove()
+                    variable_rate_price.grid_remove()
+                    after_variable.grid_remove()
+                    after_variable_price.grid_remove()
+                    other_rate.grid()
+            
+            def payment_detail_def(selected_value=None):#apply logic to get the payment details
+                stop_rate_type = selected_value if selected_value is not None else stop_rate_var.get()
+    
+                if stop_rate_type == 'Standard':
+                    other_rate.grid_remove()
+                    variable_rate_from.grid_remove()
+                    variable_rate_price.grid_remove()
+                    after_variable.grid_remove()
+                    after_variable_price.grid_remove()
+                    standard_rate.grid()
+                else:
+                    standard_rate.grid_remove()
+                    variable_rate_from.grid()
+                    variable_rate_price.grid()
+                    after_variable.grid()
+                    after_variable_price.grid()
+    
+            payment_var = ct.StringVar(value='Payment Type')
+            payment = ct.CTkComboBox(work_details, width=150, variable=payment_var, values=['Stop Rate', 'Day Rate'], state='readonly', command=payment_def)
+            payment.grid(row=0, column=0, padx=(10,0), pady=(10,0), sticky='w')
+    
+            stop_rate_var = ct.StringVar(value='Stop Rate Type')
+            stop_rate = ct.CTkComboBox(work_details, width=150, variable=stop_rate_var, values=['Standard', 'Variable'], state='readonly', command=payment_detail_def)
+            stop_rate.grid(row=1, column=0, padx=(10,0), pady=(10,0), sticky='w')
+            stop_rate.grid_remove()
+    
+            other_rate = ct.CTkEntry(work_details, placeholder_text='In Pounds', width=100)
+            other_rate.grid(row=1, column=0, padx=(10,0), pady=(10,0), sticky='w')
+            other_rate.grid_remove()
+            other_rate.configure(validate="key", validatecommand=(other_rate.register(allow_decimal), "%P"))
+    
+            standard_rate = ct.CTkEntry(work_details, placeholder_text='In Pounds', width=100)
+            standard_rate.grid(row=2, column=0, padx=(10,0), pady=(10,0), sticky='w')
+            standard_rate.grid_remove()
+            standard_rate.configure(validate="key", validatecommand=(standard_rate.register(allow_decimal), "%P"))
+    
+            variable_rate_from = ct.CTkEntry(work_details, placeholder_text='From Stop', width=100)
+            variable_rate_from.grid(row=2, column=1, padx=(10,0), pady=(10,0), sticky='w')
+            variable_rate_from.grid_remove()
+            variable_rate_from.configure(validate="key", validatecommand=(variable_rate_from.register(allow_numbers_only), "%P"))
+    
+            variable_rate_price = ct.CTkEntry(work_details, placeholder_text='In Pounds', width=100)
+            variable_rate_price.grid(row=2, column=2, padx=(10,0), pady=(10,0), sticky='w')
+            variable_rate_price.grid_remove()
+            variable_rate_price.configure(validate="key", validatecommand=(variable_rate_price.register(allow_decimal), "%P"))
+    
+            after_variable = ct.CTkEntry(work_details, placeholder_text='After Stop', width=100)
+            after_variable.grid(row=2, column=3, padx=(10,0), pady=(10,0), sticky='w')
+            after_variable.grid_remove()
+            after_variable.configure(validate="key", validatecommand=(after_variable.register(allow_numbers_only), "%P"))
+    
+            after_variable_price = ct.CTkEntry(work_details, placeholder_text='In Pounds', width=100)
+            after_variable_price.grid(row=2, column=4, padx=(10,0), pady=(10,0), sticky='w')
+            after_variable_price.grid_remove()
+            after_variable_price.configure(validate="key", validatecommand=(after_variable_price.register(allow_decimal), "%P"))
+    
+            bonus = ct.CTkScrollableFrame(wages_scroll, label_text='Bonus Details')
+            bonus.pack(side='top', padx=5, pady=5, expand=True, fill='both')
+            bonus._scrollbar.grid_remove()
+    
+            def auto_bonus_toggle():
+                if auto_bonus_var.get() == 1:
+                    after_stop.grid()
+                    bonus_amount.grid()
+                else:
+                    after_stop.grid_remove()
+                    no_stop.grid_remove()
+                    bonus_amount.grid_remove()
+    
+            def after_stop_toggle():
+                if after_stop_var.get() == 1:
+                    no_stop.grid()
+                    bonus_amount.grid()
+                else:
+                    no_stop.grid_remove()
+    
+            auto_bonus_var = ct.IntVar(value=0)
+            auto_bonus = ct.CTkCheckBox(bonus, text='Auto Bonus', variable=auto_bonus_var, command=auto_bonus_toggle)
+            auto_bonus.grid(row=0, column=0, padx=(10,0), pady=(10,0), sticky='w')
+    
+            after_stop_var = ct.IntVar(value=0)
+            after_stop = ct.CTkCheckBox(bonus, text='Add Bonus After Certain Stop', variable=after_stop_var, command=after_stop_toggle)
+            after_stop.grid(row=1, column=0, padx=(10,0), pady=(10,0), sticky='w')
+            after_stop.grid_remove()
+    
+            no_stop = ct.CTkEntry(bonus, placeholder_text='No Of Stop', width=100)
+            no_stop.grid(row=2, column=0, padx=(10,0), pady=(10,0), sticky='w')
+            no_stop.grid_remove()
+            no_stop.configure(validate="key", validatecommand=(no_stop.register(allow_numbers_only), "%P"))
+    
+            bonus_amount = ct.CTkEntry(bonus, placeholder_text='Bonus Amount', width=100)
+            bonus_amount.grid(row=2, column=0, padx=(10,0), pady=(10,0), sticky='e')
+            bonus_amount.grid_remove()
+            bonus_amount.configure(validate="key", validatecommand=(bonus_amount.register(allow_decimal), "%P"))
+
+            deduction = ct.CTkScrollableFrame(wages_scroll, label_text='Deductions Reoccurance', height=500)
+            deduction.pack(side='top', padx=5, pady=5, expand=True, fill='both')
+            deduction._scrollbar.grid_remove()
+    
+            treeview_frame = ct.CTkFrame(deduction)
+            treeview_frame.pack(side='top', pady=(10,0), expand=True, fill='y')
+    
+            style = ttk.Style()
+            style.theme_use("default")
+            style.configure(
+                "Treeview",
+                background="#2b2b2b",
+                foreground="white",
+                fieldbackground="#2b2b2b",
+                borderwidth=0,
+                rowheight=28,
+            )
+            style.configure(
+                "Treeview.Heading",
+                background="#1f1f1f",
+                foreground="white",
+                relief="flat",
+            )
+            style.map("Treeview.Heading", background=[("active", "#060606")])
+    
+            columns= ('deduction', 'cost')
+    
+            treeview3 = ttk.Treeview(treeview_frame, columns=columns, show='headings')
+            treeview3.pack(fill='both', expand=True)
+    
+            treeview3.heading("deduction", text="Deduction")
+            treeview3.heading("cost", text="Cost")
+    
+            frame_action = ct.CTkFrame(deduction)
+            frame_action.pack(side='top', expand=True, fill='y')
+    
+            def delete_row():
+                selection_item = treeview3.selection()
+    
+                if not selection_item:
+                    messagebox.showerror('Error', 'No item is selected.', icon='error')
+                    return
+    
+                treeview3.delete(selection_item)
+    
+            def add_row():
+                deductionList = deduction_list.get()
+                price = deduction_price.get()
+    
+                if deductionList == 'Select Reoccurance Value' or not price:
+                    messagebox.showerror('Error', 'Please select reoccurance value or price')
+                
+                treeview3.insert("", "end", values=(deductionList, price))
+    
+            delete = ct.CTkButton(frame_action, text='Delete', command=delete_row)
+            delete.pack(side='left', padx=(10,0), pady=(10,0))
+    
+            frame_values = ct.CTkFrame(deduction)
+            frame_values.pack(side='top', expand=True, fill='y')
+    
+            deduction_values = ['Van', 'PCN', 'Fuel', 'Insurance', 'Damage', 'Repair', 'Late Return', 'Tolls', 'Damaged Parcel Claims', 'Device Lost / Damaged Uniform', 'Admin / Accounting / Platform', 'Cash Advance / Loans']
+    
+            deduction_var = ct.StringVar(value='Select Reoccurance Value')
+            deduction_list = ct.CTkComboBox(frame_values, values=deduction_values, variable=deduction_var, width=300, state='readonly')
+            deduction_list.grid(row=0, column=0, padx=(10,0), pady=(10,0), sticky='w')
+    
+            deduction_price = ct.CTkEntry(frame_values, placeholder_text='Enter Amount')
+            deduction_price.grid(row=0, column=1, padx=(10,0), pady=(10,0), sticky='w')
+            deduction_price.configure(validate="key", validatecommand=(deduction_price.register(allow_decimal), "%P"))
+    
+            add_button = ct.CTkButton(frame_values, text='Add', command=add_row)
+            add_button.grid(row=0, column=2, padx=(10,0), pady=(10,0), sticky='w')
+
+            frame_for_personal = ct.CTkScrollableFrame(personal, label_text='Personal Details')
+            frame_for_personal.pack(side='top', padx=5, pady=5, expand=True, fill='both')
+            frame_for_personal._scrollbar.grid_forget()
+    
+            fName = ct.CTkEntry(frame_for_personal, placeholder_text='First Name', width=250)
+            fName.grid(row=0, column=0, padx=(10,0), pady=(10,0), sticky='w')
+    
+            lName = ct.CTkEntry(frame_for_personal, placeholder_text='Last Name', width=250)
+            lName.grid(row=0, column=1, padx=(10,0), pady=(10,0), sticky='w')
+    
+            address1 = ct.CTkEntry(frame_for_personal, placeholder_text='Address 1', width=300)
+            address1.grid(row=1, column=0, padx=(10,0), pady=(10,0), sticky='w')
+    
+            address2 = ct.CTkEntry(frame_for_personal, placeholder_text='Address 2', width=300)
+            address2.grid(row=2, column=0, padx=(10,0), pady=(10,0), sticky='w')
+    
+            contact = ct.CTkEntry(frame_for_personal, placeholder_text='Contact Number', width=250)
+            contact.grid(row=3, column=0, padx=(10,0), pady=(10,0), sticky='w')
+            contact.configure(validate="key", validatecommand=(contact.register(allow_numbers_only), "%P"))
+    
+            city = ct.CTkEntry(frame_for_personal, placeholder_text='City', width=250)
+            city.grid(row=1, column=1, padx=(10,0), pady=(10,0), sticky='w')
+    
+            postcode = ct.CTkEntry(frame_for_personal, placeholder_text='Postcode', width=250)
+            postcode.grid(row=2, column=1, padx=(10,0), pady=(10,0), sticky='w')
+    
+            email = ct.CTkEntry(frame_for_personal, placeholder_text='Email', width=250)
+            email.grid(row=3, column=1, padx=(10,0), pady=(10,0), sticky='w')
+    
+            licence_check = ct.CTkScrollableFrame(driving_license, label_text='Licence Details')
+            licence_check.pack(side='top', padx=5, pady=5, expand=True, fill='both')
+            licence_check._scrollbar.grid_remove()
+    
+            dbsChecks_var = ct.StringVar(value='DBS Checks')
+            dbsChecks = ct.CTkComboBox(licence_check, width=150, variable=dbsChecks_var, values=['Yes', 'No', 'N/A'], state='readonly')
+            dbsChecks.grid(row=0, column=0, padx=(10,0), pady=(10,0), sticky='w')
+    
+            licence_no = ct.CTkEntry(licence_check, placeholder_text='Driving Licence', width=300)
+            licence_no.grid(row=0, column=1, columnspan=2, pady=(10,0), padx=(10,0), sticky='w')
+    
+            expire_date = ct.CTkEntry(licence_check, placeholder_text='Expiry Date YYYY-MM-DD', width=200)
+            expire_date.grid(row=1, column=0, padx=(10,0), pady=(10,0), sticky='w', columnspan=2)
+            expire_date.configure(validate="key", validatecommand=(expire_date.register(allow_date_chars), "%P"))
+            expire_date.bind("<KeyRelease>", lambda event, entry=expire_date: format_date(event, entry))
+    
+            dob = ct.CTkEntry(licence_check, placeholder_text='Date of Birth YYYY-MM-DD', width=200)
+            dob.grid(row=1, column=1, padx=(10,0), pady=(10,0), sticky='e', columnspan=2)
+            dob.configure(validate="key", validatecommand=(dob.register(allow_date_chars), "%P"))
+            dob.bind("<KeyRelease>", lambda event, entry=dob: format_date(event, entry))
+
+            #Bank Details tab:
+            payment_card = ct.CTkScrollableFrame(bank_details, label_text='Payment Card Details')
+            payment_card.pack(side='top', padx=5, pady=5, expand=True, fill='both')
+            payment_card._scrollbar.grid_remove()
+    
+            bank_name = ct.CTkEntry(payment_card, placeholder_text='Bank Name', width=300)
+            bank_name.grid(row=0, column=0, padx=(10,0), pady=(10,0), sticky='w')
+    
+            full_name = ct.CTkEntry(payment_card, placeholder_text='Full Name', width=300)
+            full_name.grid(row=1, column=0, padx=(10,0), pady=(10,0), sticky='w')
+    
+            account_no = ct.CTkEntry(payment_card, placeholder_text='Account Number', width=300)
+            account_no.grid(row=1, column=1, padx=(10,0), pady=(10,0), sticky='w')
+            account_no.configure(validate="key", validatecommand=(account_no.register(allow_numbers_only), "%P"))
+    
+            def allow_sort_code_chars(P):
+                if len(P) > 8:
+                    return False
+                return all(ch.isdigit() or ch == "-" for ch in P)
+    
+    
+            def format_sort_code(event=None):
+                # Skip auto-dashing when pressing Backspace or Delete so erasing works naturally
+                if event and event.keysym in ("BackSpace", "Delete"):
+                    return
+    
+                raw = sort_code.get().replace("-", "")[:6]
+                digits_only = "".join(ch for ch in raw if ch.isdigit())
+    
+                parts = [digits_only[i : i + 2] for i in range(0, len(digits_only), 2)]
+                formatted = "-".join(parts)
+    
+                if sort_code.get() != formatted:
+                    sort_code.delete(0, "end")
+                    sort_code.insert(0, formatted)
+                    sort_code.icursor("end")
+    
+            sort_code = ct.CTkEntry(payment_card, placeholder_text='Sort Code', width=100)
+            sort_code.grid(row=1, column=2, padx=(10,0), pady=(10,0), sticky='w')
+            sort_code.configure(
+                validate="key",
+                validatecommand=(sort_code.register(allow_sort_code_chars), "%P"),
+            )
+            sort_code.bind("<KeyRelease>", format_sort_code)
+    
+            reference = ct.CTkEntry(payment_card, placeholder_text='Reference', width=300)
+            reference.grid(row=4, column=0, padx=(10,0), pady=(10,0), sticky='w')
+
+            #education tab
+            education = ct.CTkScrollableFrame(education_tab, label_text='Education')
+            education.pack(side='top', padx=5, pady=5, expand=True, fill='both')
+            education._scrollbar.grid_remove()
+
+            education_level = ct.CTkEntry(education, placeholder_text='Level of Education Completed', width=300)
+            education_level.grid(row=0, column=0, padx=(10,0), pady=(10,0), sticky='w')
+
+            college = ct.CTkEntry(education, placeholder_text='College/University Attended', width=300)
+            college.grid(row=0, column=1, padx=(10,0), pady=(10,0), sticky='w')
+
+            graduation_date = ct.CTkEntry(education, placeholder_text='Graduation Date YYYY-MM-DD', width=210)
+            graduation_date.grid(row=1, column=0, padx=(10,0), pady=(10,0), sticky='w')
+            graduation_date.configure(validate="key", validatecommand=(graduation_date.register(allow_date_chars), "%P"))
+            graduation_date.bind("<KeyRelease>", lambda event, entry=graduation_date: format_date(event, entry))
+
+            #emergency tab
+            emergency = ct.CTkScrollableFrame(emergency_tab, label_text='Emergency Contact')
+            emergency.pack(side='top', padx=5, pady=5, expand=True, fill='both')
+            emergency._scrollbar.grid_remove()
+    
+            contact_1 = ct.CTkFrame(emergency)
+            contact_1.pack(side='left', padx=5, pady=5)
+    
+            full_name1 = ct.CTkEntry(contact_1, placeholder_text='Full Name', width=300)
+            full_name1.grid(row=0, column=0, padx=(10,0), pady=(10,0), sticky='w')
+    
+            full_address1 = ct.CTkEntry(contact_1, placeholder_text='Full Address', width=300)
+            full_address1.grid(row=1, column=0, padx=(10,0), pady=(10,0), sticky='w')
+    
+            phone1 = ct.CTkEntry(contact_1, placeholder_text='Phone number', width=300)
+            phone1.grid(row=2, column=0, padx=(10,0), pady=(10,0), sticky='w')
+            phone1.configure(validate="key", validatecommand=(contact.register(allow_numbers_only), "%P"))
+    
+            relationship1 = ct.CTkEntry(contact_1, placeholder_text='Relation to Employee', width=300)
+            relationship1.grid(row=3, column=0, padx=(10,0), pady=(10,0), sticky='w')
+    
+            contact_2 = ct.CTkFrame(emergency)
+            contact_2.pack(side='left', padx=5, pady=5)
+    
+            full_name2 = ct.CTkEntry(contact_2, placeholder_text='Full Name', width=300)
+            full_name2.grid(row=0, column=0, padx=(10,0), pady=(10,0), sticky='w')
+    
+            full_address2 = ct.CTkEntry(contact_2, placeholder_text='Full Address', width=300)
+            full_address2.grid(row=1, column=0, padx=(10,0), pady=(10,0), sticky='w')
+    
+            phone2 = ct.CTkEntry(contact_2, placeholder_text='Phone number', width=300)
+            phone2.grid(row=2, column=0, padx=(10,0), pady=(10,0), sticky='w')
+            phone2.configure(validate="key", validatecommand=(contact.register(allow_numbers_only), "%P"))
+    
+            relationship2 = ct.CTkEntry(contact_2, placeholder_text='Relation to Employee', width=300)
+            relationship2.grid(row=3, column=0, padx=(10,0), pady=(10,0), sticky='w')
+
+            #Documents tab
+            selected_docs = {}
+            stored_docs = {}
+            PLACEHOLDER = "Select a Document"
+    
+            def get_docs(slot_key: str, doc_type: str, entry, event=None):
+                if not doc_type or doc_type == PLACEHOLDER:
+                    return
+                
+                file_path = filedialog.askopenfilename(
+                    title=f"Select {doc_type}",
+                    filetypes=[
+                        ("Documents & Images", "*.pdf *.png *.jpg *.jpeg"),
+                        ("PDF files", "*.pdf"),
+                        ("Images", "*.png *.jpg *.jpeg"),
+                        ("All files", "*.*"),
+                    ],
+                )
+    
+                if not file_path:
+                    return
+    
+                selected_docs[slot_key] = file_path
+    
+                entry.delete(0,'end')
+                entry.insert(0, os.path.basename(file_path))
+
+            docs_to_upload = ct.CTkScrollableFrame(documents_tab, label_text='Upload Documents')
+            docs_to_upload.pack(side='top', padx=5, pady=5, expand=True, fill='both')
+            docs_to_upload._scrollbar.grid_remove()
+
+            doc_1_var = ct.StringVar(value='Select a Document')
+            doc_1 = ct.CTkComboBox(docs_to_upload, values=documents, width=300, variable=doc_1_var, state='readonly')
+            doc_1.grid(row=0, column=0, padx=(10,0), pady=(10,0), sticky='w')
+
+            docs_1 = ct.CTkEntry(docs_to_upload, placeholder_text='Select Doc From Folder', width=300)
+            docs_1.grid(row=0, column=1, padx=(10,0), pady=(10,0), sticky='w')
+
+            doc_1_download = ct.CTkLabel(docs_to_upload, text="Download", font=("Helvatica", 14, "bold"), text_color='green', cursor='hand2')
+            doc_1_download.grid(row=0, column=2, padx=(10,0), pady=(10,0), sticky='w')
+            doc_1_download.bind("<Button-1>", lambda e: download_documents("doc_1"))
+
+            doc_2_var = ct.StringVar(value='Select a Document')
+            doc_2 = ct.CTkComboBox(docs_to_upload, values=documents, width=300, variable=doc_2_var, state='readonly')
+            doc_2.grid(row=1, column=0, padx=(10,0), pady=(10,0), sticky='w')
+
+            docs_2 = ct.CTkEntry(docs_to_upload, placeholder_text='Select Doc From Folder', width=300)
+            docs_2.grid(row=1, column=1, padx=(10,0), pady=(10,0), sticky='w')
+
+            doc_2_download = ct.CTkLabel(docs_to_upload, text="Download", font=("Helvatica", 14, "bold"), text_color='green', cursor='hand2')
+            doc_2_download.grid(row=1, column=2, padx=(10,0), pady=(10,0), sticky='w')
+            doc_2_download.bind("<Button-1>", lambda e: download_documents("doc_2"))
+
+            doc_3_var = ct.StringVar(value='Select a Document')
+            doc_3 = ct.CTkComboBox(docs_to_upload, values=documents, width=300, variable=doc_3_var, state='readonly')
+            doc_3.grid(row=2, column=0, padx=(10,0), pady=(10,0), sticky='w')
+
+            docs_3 = ct.CTkEntry(docs_to_upload, placeholder_text='Select Doc From Folder', width=300)
+            docs_3.grid(row=2, column=1, padx=(10,0), pady=(10,0), sticky='w')
+
+            doc_3_download = ct.CTkLabel(docs_to_upload, text="Download", font=("Helvatica", 14, "bold"), text_color='green', cursor='hand2')
+            doc_3_download.grid(row=2, column=2, padx=(10,0), pady=(10,0), sticky='w')
+            doc_3_download.bind("<Button-1>", lambda e: download_documents("doc_3"))
+
+            doc_4_var = ct.StringVar(value='Select a Document')
+            doc_4 = ct.CTkComboBox(docs_to_upload, values=documents, width=300, variable=doc_4_var, state='readonly')
+            doc_4.grid(row=3, column=0, padx=(10,0), pady=(10,0), sticky='w')
+
+            docs_4 = ct.CTkEntry(docs_to_upload, placeholder_text='Select Doc From Folder', width=300)
+            docs_4.grid(row=3, column=1, padx=(10,0), pady=(10,0), sticky='w')
+
+            doc_4_download = ct.CTkLabel(docs_to_upload, text="Download", font=("Helvatica", 14, "bold"), text_color='green', cursor='hand2')
+            doc_4_download.grid(row=3, column=2, padx=(10,0), pady=(10,0), sticky='w')
+            doc_4_download.bind("<Button-1>", lambda e: download_documents("doc_4"))
+
+            doc_rows = [
+                ("doc_1", doc_1_var, docs_1),
+                ("doc_2", doc_2_var, docs_2),
+                ("doc_3", doc_3_var, docs_3),
+                ("doc_4", doc_4_var, docs_4),
+            ]
+
+            for slot_key, var, entry in doc_rows:
+                entry.bind("<Button-1>", lambda e, k=slot_key, v=var, ent=entry: get_docs(k, v.get(), ent, e))
+
+            #status tab
+            driver_status_var = ct.StringVar(value="Select Driver Status")
+            driver_status = ct.CTkComboBox(status, values=driver_status_list, width=300, variable=driver_status_var, state='readonly')
+            driver_status.grid(row=0, column=0, padx=(10,0), pady=(10,0), sticky='w')
+
+            driver_score_lbl = ct.CTkLabel(status, text="Driver Score", font=("Helvatica", 14, 'bold'), text_color='green')
+            driver_score_lbl.grid(row=1, column=0, padx=(10,0), pady=(10,0), sticky='e')
+
+            driver_score = ct.CTkSlider(status, from_=0, to=5, width=300, state='disabled')
+            driver_score.grid(row=1, column=1, padx=(10,0), pady=(10,0), sticky='w')
+            driver_score.set(0)
+
+            total_stop = ct.CTkEntry(status, placeholder_text="Total Stops", width=300)
+            total_stop.grid(row=3, column=0, padx=(10,0), pady=(10,0))
+
+            total_paid = ct.CTkEntry(status, placeholder_text="Total Payment", width=300)
+            total_paid.grid(row=3, column=1, padx=(10,0), pady=(10,0), sticky='w')
+
+            total_returns_lbl = ct.CTkLabel(status, text="Total Returns", font=("Helvatica", 14, 'bold'), text_color='red')
+            total_returns_lbl.grid(row=4, column=0, padx=(10,0), pady=(10,0), sticky='e')
+
+            total_returns = ct.CTkSlider(status, from_=0, to=int(total_stop.get() or 1), width=300, state='disabled')
+            total_returns.grid(row=4, column=1, padx=(10,0), pady=(10,0), sticky='w')
+            total_returns.set(0)
+
+            total_disputes_lbl = ct.CTkLabel(status, text="Total Delivery Disputes", font=("Helvatica", 14, 'bold'), text_color='red')
+            total_disputes_lbl.grid(row=5, padx=(10,0), pady=(10,0), sticky='e')
+
+            total_disputes = ct.CTkSlider(status, from_=0, to=int(total_stop.get() or 1), width=300)
+            total_disputes.grid(row=5, column=1, padx=(10,0), pady=(10,0), sticky='w')
+            total_disputes.set(0)
+
+            driver_id.delete(0, "end")
+            driver_id.insert(0, caseID)
+            search_driver_details()
+
         search_frame = ct.CTkScrollableFrame(frame2, label_text='Search', height=70)
         search_frame.pack(side='top', padx=5, pady=5, expand=True, fill='both')
         search_frame._scrollbar.grid_remove()
 
         company_select_var = ct.StringVar(value='Select Company')
-        company_select = ct.CTkComboBox(search_frame, values=[], variable=company_select_var)
+        company_select = ct.CTkComboBox(search_frame, values=[], variable=company_select_var, state='readonly')
         company_select.grid(row=0, column=0, padx=(10,0), pady=(10,0), sticky='w')
 
         search_button = ct.CTkButton(search_frame, text="Search", cursor='hand2', command=search_drivers_in_thread)
@@ -1337,6 +2419,10 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
         treeview2.column('deduction', width=90)
         treeview2.column('status', width=60)
 
+        treeview2.bind("<Double-1>", driver_full_detail)
+
+        get_csp()
+
 
     img_path = resource_path('pics/dashboard.PNG')
     pil_img = Image.open(img_path)
@@ -1361,3 +2447,11 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
     data_label = ct.CTkLabel(frame, image=add_data, cursor='hand2', text='')
     data_label.pack(side='top', pady=5)
     data_label.bind("<Button-1>", add_datas)
+
+    img_path3 = resource_path('pics/vehicle.PNG')
+    pil_img3 = Image.open(img_path3)
+    add_vehicle = ct.CTkImage(light_image=pil_img3, dark_image=pil_img3, size=(40, 35))
+
+    vehicle_label = ct.CTkLabel(frame, image=add_vehicle, cursor='hand2', text='')
+    vehicle_label.pack(side='top', pady=5)
+    #vehicle_label.bind("<Button-1>", )
