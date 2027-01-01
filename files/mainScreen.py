@@ -339,7 +339,7 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
                     "amount": values[1]
                 })
 
-            submit_form.config(state='disabled')
+            submit_form.configure(state='disabled')
 
             data = {
                 "company": company,
@@ -471,13 +471,13 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
 
                     selected_docs.clear()
 
-                    submit_form.config(state='normal')
+                    submit_form.configure(state='normal')
 
                     companyList.focus_set()
 
                 elif response_data.get("status") == "error":
                     messagebox.showerror("Error", response_data.get("message", "An error occurred while processing driver information. Please try again or contact app owner at j.mohamedjasim@outlook.com"))
-                    submit_form.config(state='normal')
+                    submit_form.configure(state='normal')
                     return
                 
         def cant_find(event=None):
@@ -1786,7 +1786,7 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
                 
                 driver_status = driver_status_var.get()
     
-                update_button.config(state='disabled')
+                update_button.configure(state='disabled')
     
                 data = {
                     "first_name": first_name,
@@ -1864,7 +1864,7 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
     
                     elif response_data.get("status") == "error":
                         messagebox.showerror("Error", response_data.get("message", "An error occurred while processing driver information. Please try again or contact app owner at j.mohamedjasim@outlook.com"))
-                        update_button.config(state='normal')
+                        update_button.configure(state='normal')
                         return
                     
             first_frame = ct.CTkFrame(full_detail)

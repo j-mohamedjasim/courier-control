@@ -453,31 +453,18 @@ def add_driver():
             file_data = {}
 
             for i in range(1, 5):
-                slot_key = f"file_{i}"
+                slot_key = f"doc_{i}"
 
                 file = uploaded_files.get(slot_key)
 
                 document_type = request.form.get(f"doc_{i}_type")
+
                 if file and file.filename:
                     file_data[f"file_{i}"] = document_type
                     file_data[f"file_{i}_doc"] = psycopg2.Binary(file.read())
                 else:
                     file_data[f"file_{i}"] = None
-                    file_data[f"file_{i}_doc"] = None
-
-            i = 1
-
-            for slot_key, file in uploaded_files.items():
-                if not file or not file.filename:
-                    continue
-
-                if i > 4:
-                    break
-
-                file_data[f"file_{i}"] = slot_key
-                file_data[f"file_{i}_doc"] = psycopg2.Binary(file.read())
-
-                i += 1
+                    file_data[f"file{i}_doc"] = None
 
             c.execute("""UPDATE driver_list SET file_1 = %s, file_1_doc = %s, file_2 = %s, file_2_doc = %s, file_3 = %s, file_3_doc = %s, file_4 = %s, file_4_doc = %s WHERE id = %s""",(file_data["file_1"], file_data["file_1_doc"], file_data["file_2"], file_data["file_2_doc"], file_data["file_3"], file_data["file_3_doc"], file_data["file_4"], file_data["file_4_doc"], driver_id),)
 
@@ -1116,38 +1103,23 @@ def update_driver():
             c = con.cursor()
             c.execute("""UPDATE driver_list SET first_name=%s, last_name=%s, address_1=%s, address_2=%s, contact_no=%s, city=%s, postcode=%s, email=%s, dbs_check=%s, driving_license=%s, license_expire_date=%s, date_of_birth=%s, payment_type=%s, stop_price=%s, standard_price=%s, variable_stop_from=%s, variable_price_from=%s, variable_stop_to=%s, variable_price_to=%s, day_price=%s, bank_name=%s, name=%s, account_no=%s, sort_code=%s, ref=%s, bonus=%s, bonus_after_stop=%s, stop_no=%s, bonus_price=%s, education=%s, university=%s, date_graduated=%s, e_full_name_1=%s, e_full_address_1=%s, e_contact_1=%s, e_relation_1=%s, e_full_name_2=%s, e_full_address_2=%s, e_contact_2=%s, e_relation_2=%s, deduction=%s, status=%s, changes_datetime=NOW() WHERE id=%s""",(first_name, last_name, address_1, address_2, contact_no, city_address, postcode_address, email_address, dbs_check, driving_license, license_expire_date, date_of_birth, payment_type, stop_price, standard_price, variable_stop_from, variable_price_from, variable_stop_to, variable_price_to, day_price, bank, name, account, bank_sort_code, ref, bonus, bonus_after_stop, stop_no, bonus_price, completed_education, university, date_graduated, full_name_1, full_address_1, contact_1, relation_1, full_name_2, full_address_2, contact_2, relation_2, Json(tree_data), driver_status, ids),)
 
-            driver_id = c.fetchone()[0]
-
             file_data = {}
 
             for i in range(1, 5):
-                slot_key = f"file_{i}"
+                slot_key = f"doc_{i}"
 
                 file = uploaded_files.get(slot_key)
 
                 document_type = request.form.get(f"doc_{i}_type")
+
                 if file and file.filename:
                     file_data[f"file_{i}"] = document_type
                     file_data[f"file_{i}_doc"] = psycopg2.Binary(file.read())
                 else:
                     file_data[f"file_{i}"] = None
-                    file_data[f"file_{i}_doc"] = None
+                    file_data[f"file{i}_doc"] = None
 
-            i = 1
-
-            for slot_key, file in uploaded_files.items():
-                if not file or not file.filename:
-                    continue
-
-                if i > 4:
-                    break
-
-                file_data[f"file_{i}"] = slot_key
-                file_data[f"file_{i}_doc"] = psycopg2.Binary(file.read())
-
-                i += 1
-
-            c.execute("""UPDATE driver_list SET file_1 = %s, file_1_doc = %s, file_2 = %s, file_2_doc = %s, file_3 = %s, file_3_doc = %s, file_4 = %s, file_4_doc = %s WHERE id = %s""",(file_data["file_1"], file_data["file_1_doc"], file_data["file_2"], file_data["file_2_doc"], file_data["file_3"], file_data["file_3_doc"], file_data["file_4"], file_data["file_4_doc"], driver_id),)
+            c.execute("""UPDATE driver_list SET file_1 = COALESCE(%s, file_1), file_1_doc = COALESCE(%s, file_1_doc), file_2 = COALESCE(%s, file_2), file_2_doc = COALESCE(%s, file_2_doc), file_3 = COALESCE(%s, file_3), file_3_doc = COALESCE(%s, file_3_doc), file_4 = COALESCE(%s, file_4), file_4_doc = COALESCE(%s, file_4_doc) WHERE id = %s""",(file_data["file_1"], file_data["file_1_doc"], file_data["file_2"], file_data["file_2_doc"], file_data["file_3"], file_data["file_3_doc"], file_data["file_4"], file_data["file_4_doc"], ids),)
 
             con.commit()
             return jsonify({"status": "success", "message": "Driver information processed successfully"}), 200
