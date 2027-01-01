@@ -1294,7 +1294,7 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
             full_detail.transient(root)
             full_detail.focus_set()
 
-            def search_driver_details():
+            def search_driver_details(event=None):
                 ids = driver_id.get().strip()
 
                 try:
@@ -1314,13 +1314,14 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
                         data = response.json()
 
                         payment_type = data.get("payment_type")
-                        if payment_type == "Stop Rate":
+                        if payment_type.title() == "Stop Rate":
+                            payment.set(payment_type)
                             stop_rate_type = data.get("stop_rate_type")
                             if stop_rate_type == "Standard":
                                 stop_rate.set(stop_rate_type)
                                 get_standard_rate = data.get("standard_rate")
                                 standard_rate.delete(0, 'end')
-                                standard_rate.insert(0, get_standard_rate)
+                                standard_rate.insert(0, str(get_standard_rate) if get_standard_rate is not None else "")
                             elif stop_rate_type == "Variable":
                                 v_stop_from = data.get("variable_stop_from")
                                 v_price_from = data.get("variable_price_from")
@@ -1331,29 +1332,31 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
                                 variable_rate_price.delete(0, "end")
                                 after_variable.delete(0, "end")
                                 after_variable_price.delete(0, "end")
-                                variable_rate_from.insert(0, v_stop_from)
-                                variable_rate_price.insert(0, v_price_from)
-                                after_variable.insert(0, v_stop_to)
-                                after_variable.insert(0, v_price_to)
-                        elif payment_type == "Day Rate":
+                                variable_rate_from.insert(0, str(v_stop_from) if v_stop_from is not None else "")
+                                variable_rate_price.insert(0, str(v_price_from) if v_price_from is not None else "")
+                                after_variable.insert(0, str(v_stop_to) if v_stop_to is not None else "")
+                                after_variable.insert(0, str(v_price_to) if v_price_to is not None else "")
+                        elif payment_type.title() == "Day Rate":
+                            payment.set(payment_type)
                             day_rate = data.get("day_rate")
                             other_rate.delete(0, "end")
-                            other_rate.insert(0, day_rate)
+                            other_rate.insert(0, str(day_rate) if day_rate is not None else "")
 
                         payment_def()
                         payment_detail_def()
 
                         bonus_intVar = data.get("bonus")
                         if bonus_intVar == "1":
-                            auto_bonus.set(1)
+                            auto_bonus_var.set(1)
                             get_bonus_amount = data.get("bonus_price")
                             bonus_amount.delete(0, "end")
-                            bonus_amount.insert(0, get_bonus_amount)
+                            bonus_amount.insert(0, str(get_bonus_amount) if get_bonus_amount is not None else "")
                             after_bonus_stop = data.get("bonus_after_stop")
                             if after_bonus_stop == "1":
+                                after_stop_var.set(1)
                                 get_no_stop = data.get("stop_no")
                                 no_stop.delete(0, "end")
-                                no_stop.insert(0, get_no_stop)
+                                no_stop.insert(0, str(get_no_stop) if get_no_stop is not None else "")
                             else:
                                 after_stop.set(0)
                         else:
@@ -1377,119 +1380,119 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
                         f_name = data.get("first_name")
                         if f_name:
                             fName.delete(0, "end")
-                            fName.insert(0, f_name)
+                            fName.insert(0, f_name or "")
                         l_name = data.get("last_name")
                         if l_name:
                             lName.delete(0, "end")
-                            lName.insert(0, l_name)
+                            lName.insert(0, l_name or "")
                         address_1 = data.get("address_1")
                         if address_1:
                             address1.delete(0, "end")
-                            address1.insert(0, address_1)
+                            address1.insert(0, address_1 or "")
                         address_2 = data.get("address_2")
                         if address_2:
                             address2.delete(0, "end")
-                            address2.insert(0, address_2)
+                            address2.insert(0, address_2 or "")
                         contact_no = data.get("contact_no")
                         if contact_no:
                             contact.delete(0, "end")
-                            contact.insert(0, contact_no)
+                            contact.insert(0, contact_no or "")
                         city_add = data.get("city")
                         if city_add:
                             city.delete(0, "end")
-                            city.insert(0, city_add)
+                            city.insert(0, city_add or "")
                         post_code = data.get("postcode")
                         if post_code:
                             postcode.delete(0, "end")
-                            postcode.insert(0, post_code)
+                            postcode.insert(0, post_code or "")
                         email_add = data.get("email")
                         if email_add:
                             email.delete(0, "end")
-                            email.insert(0, email_add)
+                            email.insert(0, email_add or "")
 
                         dbs = data.get("dbs_check")
                         if dbs:
-                            dbsChecks.set(dbs)
+                            dbsChecks.set(dbs or "N/A")
 
                         driving_licence = data.get("driver_license")
                         if driving_licence:
                             licence_no.delete(0, "end")
-                            licence_no.insert(0, driving_licence)
+                            licence_no.insert(0, driving_licence or "")
                         driving_expire_date = data.get("expire_date")
                         if driving_expire_date:
                             expire_date.delete(0, "end")
-                            expire_date.insert(0, driving_expire_date)
+                            expire_date.insert(0, driving_expire_date or "")
                         driver_dob = data.get("date_of_birth")
                         if driver_dob:
                             dob.delete(0, "end")
-                            dob.insert(0, driver_dob)
+                            dob.insert(0, driver_dob or "")
 
                         name_of_bank = data.get("bank_name")
                         if name_of_bank:
                             bank_name.delete(0, "end")
-                            bank_name.insert(0, name_of_bank)
+                            bank_name.insert(0, name_of_bank or "")
                         name = data.get("name")
                         if name:
                             full_name.delete(0, "end")
-                            full_name.insert(0, name)
+                            full_name.insert(0, name or "")
                         acc_no = data.get("account_no")
                         if acc_no:
                             account_no.delete(0, "end")
-                            account_no.insert(0, acc_no)
+                            account_no.insert(0, acc_no or "")
                         bank_sort_code = data.get("sort_code")
                         if bank_sort_code:
                             sort_code.delete(0, "end")
-                            sort_code.insert(0, bank_sort_code)
+                            sort_code.insert(0, bank_sort_code or "")
                         ref = data.get("ref")
                         if ref:
                             reference.delete(0, "end")
-                            reference.insert(0, ref)
+                            reference.insert(0, ref or "")
 
                         level_of_education = data.get("education")
                         if level_of_education:
                             education_level.delete(0, "end")
-                            education_level.insert(0, level_of_education)
+                            education_level.insert(0, level_of_education or "")
                         name_of_uni = data.get("university")
                         if name_of_uni:
                             college.delete(0, "end")
-                            college.insert(0, name_of_uni)
+                            college.insert(0, name_of_uni or "")
                         graduation = data.get("date_graduated")
                         if graduation:
                             graduation_date.delete(0, "end")
-                            graduation_date.insert(0, graduation)
+                            graduation_date.insert(0, graduation or "")
 
                         e_full_name_1 = data.get("e_full_name_1")
                         if e_full_name_1:
                             full_name1.delete(0, "end")
-                            full_name1.insert(0, e_full_name_1)
+                            full_name1.insert(0, e_full_name_1 or "")
                         e_full_address_1 = data.get("e_full_address_1")
                         if e_full_address_1:
                             full_address1.delete(0, "end")
-                            full_address1.insert(0, e_full_address_1)
+                            full_address1.insert(0, e_full_address_1 or "")
                         e_phone_1 = data.get("e_contact_1")
                         if e_phone_1:
                             phone1.delete(0, "end")
-                            phone1.insert(0, e_phone_1)
+                            phone1.insert(0, e_phone_1 or "")
                         e_relation_1 = data.get("e_relation_1")
                         if e_relation_1:
                             relationship1.delete(0, "end")
-                            relationship1.insert(0, e_relation_1)
+                            relationship1.insert(0, e_relation_1 or "")
                         e_full_name_2 = data.get("e_full_name_2")
                         if e_full_name_2:
                             full_name2.delete(0, "end")
-                            full_name2.insert(0, e_full_name_2)
+                            full_name2.insert(0, e_full_name_2 or "")
                         e_full_address_2 = data.get("e_full_address_2")
                         if e_full_address_2:
                             full_address2.delete(0, "end")
-                            full_address2.insert(0, e_full_address_2)
+                            full_address2.insert(0, e_full_address_2 or "")
                         e_contact_2 = data.get("e_contact_2")
                         if e_contact_2:
                             phone2.delete(0, "end")
-                            phone2.insert(0, e_contact_2)
+                            phone2.insert(0, e_contact_2 or "")
                         e_relation_2 = data.get("e_relation_2")
                         if e_relation_2:
                             relationship2.delete(0, "end")
-                            relationship2.insert(0, e_relation_2)
+                            relationship2.insert(0, e_relation_2 or "")
 
                         docs = data.get("documents", {})
 
