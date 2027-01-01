@@ -1371,7 +1371,7 @@ def main_screen(root, goBack, email=None, username=None, company=None, name=None
                         if get_deduction:
                             for item in treeview3.get_children():
                                 treeview3.delete(item)
-                            for item in deduction:
+                            for item in get_deduction:
                                 deduction_type = item.get("deduction_type", "")
                                 amount = item.get("amount", "0.00")
 
