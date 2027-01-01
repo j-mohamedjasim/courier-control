@@ -459,6 +459,9 @@ def add_driver():
 
                 document_type = request.form.get(f"doc_{i}_type")
 
+                file_data[f"file_{i}"] = None
+                file_data[f"file_{i}_doc"] = None
+
                 if file and file.filename:
                     file_data[f"file_{i}"] = document_type
                     file_data[f"file_{i}_doc"] = psycopg2.Binary(file.read())
@@ -1111,6 +1114,9 @@ def update_driver():
                 file = uploaded_files.get(slot_key)
 
                 document_type = request.form.get(f"doc_{i}_type")
+
+                file_data[f"file_{i}"] = None
+                file_data[f"file_{i}_doc"] = None
 
                 if file and file.filename:
                     file_data[f"file_{i}"] = document_type
